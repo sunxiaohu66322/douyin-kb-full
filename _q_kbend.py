@@ -1,0 +1,6 @@
+s = open("抖音面板.html", encoding="utf-8").read()
+i = s.find('<div class="pane-body" id="p-kb">')
+print("p-kb idx:", i)
+j = s.find("</div>\n\n<script", i)
+print("tail after kb idx:", j)
+print(repr(s[j-300:j+120]))

@@ -1,0 +1,108 @@
+[
+ {
+  "aweme_id": "7599983401172553014",
+  "title": "邪修！3招教你如何保持AI视频的人物一致性 邪修！3招教你如",
+  "draft_chars": 1816,
+  "frags": 0,
+  "suspect": []
+ },
+ {
+  "aweme_id": "7694185720210900815",
+  "title": "AI控制电脑还卡5秒？Third Hand把延迟干到亚秒级？",
+  "draft_chars": 1145,
+  "frags": 6,
+  "suspect": [
+   "delay_threshold",
+   "generate_optimal_action",
+   "install",
+   "open",
+   "optimize_delay",
+   "source"
+  ]
+ },
+ {
+  "aweme_id": "7685828009873943034",
+  "title": "去除文章ai味两步就够了 2026版，deepeek去除文章",
+  "draft_chars": 1027,
+  "frags": 0,
+  "suspect": []
+ },
+ {
+  "aweme_id": "7693959578320440576",
+  "title": "谷歌免费工具，一眼识别AI假内容 谷歌 SynthID 免费",
+  "draft_chars": 903,
+  "frags": 0,
+  "suspect": []
+ },
+ {
+  "aweme_id": "7693803117021094577",
+  "title": "做重大决策之前，先让 AI 唱反调#每天一个跨境小知识 #跨",
+  "draft_chars": 1145,
+  "frags": 1,
+  "suspect": []
+ },
+ {
+  "aweme_id": "7693955374822575360",
+  "title": "MediaCrawler：6.4万Star背后，怎样减少爬虫",
+  "draft_chars": 2114,
+  "frags": 2,
+  "suspect": [
+   "keywords",
+   "media_crawler.py",
+   "platform",
+   "target"
+  ]
+ },
+ {
+  "aweme_id": "7687499500474829786",
+  "title": "vibecoding大赏|如果让我回到第一次用 DSH 的那",
+  "draft_chars": 1271,
+  "frags": 0,
+  "suspect": []
+ },
+ {
+  "aweme_id": "7692664113733963058",
+  "title": "Codex用着不顺手？试试这10个小技巧 #AI #CODE",
+  "draft_chars": 2051,
+  "frags": 4,
+  "suspect": [
+   "time_interval"
+  ]
+ },
+ {
+  "aweme_id": "7692811911691308351",
+  "title": "一个 Agent 忙不过来？派出它的分身 复杂任务全塞给一个",
+  "draft_chars": 2080,
+  "frags": 4,
+  "suspect": [
+   "True",
+   "agent.create_sub_agents",
+   "context_limit",
+   "only_assign_and_verify",
+   "page_range",
+   "task_split"
+  ]
+ },
+ {
+  "aweme_id": "7693725770547596587",
+  "title": "AI 画界面总是变样？一份开源文件锁住 该开源工具可将视觉规",
+  "draft_chars": 1501,
+  "frags": 8,
+  "suspect": [
+   "c3e50",
+   "check",
+   "feat",
+   "font",
+   "google",
+   "refs",
+   "release",
+   "ship",
+   "size",
+   "spec",
+   "target",
+   "token",
+   "validate",
+   "workflows"
+  ]
+ }
+]

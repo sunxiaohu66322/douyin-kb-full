@@ -1,0 +1,48 @@
+{
+  "id": "wf20261018-132214",
+  "label": "逐字稿 1 条",
+  "mode": "stt_only",
+  "folder": "ai",
+  "out_dir": "J:\\抖音视频",
+  "state": "done",
+  "stop": false,
+  "current": 0,
+  "created": "2026-10-18 13:22:14",
+  "started": "2026-10-18 13:22:14",
+  "finished": "2026-10-18 13:22:16",
+  "items": [
+    {
+      "raw": "0.23 TyG:/ X@Z.MJ 05/02 :3pm 「Vibe知识大赏」Laya决策模型，小身材，大作用 # 本地部署 # AI模型 # ai# Vibe知识大赏  https://v.douyin.com/ONUKxzNANiY/ 复制此链接，打开Dou音搜索，直接观看视频！",
+      "url": "https://v.douyin.com/ONUKxzNANiY/",
+      "key": "short:https://v.douyin.com/onukxznaniy",
+      "title": "0.23 TyG:/ X@Z.MJ 05/02 :3pm 「Vibe知识大赏」Laya决策模型，小身材，大作用 # ai",
+      "folder": "ai",
+      "state": "failed",
+      "stage": {
+        "stt": "fail"
+      },
+      "log": [
+        {
+          "t": "13:22:14",
+          "stage": "stt",
+          "msg": "开始下载视频…",
+          "ok": null
+        },
+        {
+          "t": "13:22:16",
+          "stage": "stt",
+          "msg": "下载/转写失败: 获取视频详情失败（API+浏览器均失败，可能需要重新登录）",
+          "ok": false
+        }
+      ],
+      "chars": 0,
+      "source": "",
+      "error": "豆包没给逐字稿，本地下载+STT 也没成功",
+      "video_path": "",
+      "srt_path": "",
+      "note_path": "",
+      "stt_ms": 2305,
+      "finished": "13:22:16"
+    }
+  ]
+}

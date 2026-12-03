@@ -1,0 +1,26 @@
+{
+ "at": "2026-10-12 03:15:22",
+ "kb_chars": 25058,
+ "dirs": {
+  "2A-正式稿": {
+   "files": 46,
+   "entities": 58,
+   "leaked_files": 0,
+   "leaks": []
+  },
+  "2B-待验证": {
+   "files": 46,
+   "entities": 14,
+   "leaked_files": 1,
+   "leaks": [
+    {
+     "file": "agent终于能自己点网页了aiagent读文档写代码都行一碰真.md",
+     "leaked": [
+      "加一行<参数名>"
+     ],
+     "n": 1
+    }
+   ]
+  }
+ }
+}

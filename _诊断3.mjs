@@ -1,0 +1,24 @@
+import { spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const PORT = 9414;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const udd = mkdtempSync(path.join(tmpdir(), 'edgeDiag3-'));
+const proc = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${udd}`, '--no-first-run','--no-default-browser-check','--disable-gpu','--window-size=1600,1000','about:blank'], { stdio: 'ignore' });
+let ver=null; for(let i=0;i<40;i++){try{ver=await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json();break;}catch{await sleep(300);}}
+const t = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, {method:'PUT'})).json();
+const ws = new WebSocket(t.webSocketDebuggerUrl);
+let id=0; const pend={};
+ws.addEventListener('message', ev=>{const d=JSON.parse(ev.data); if(d.id&&pend[d.id]){pend[d.id](d);delete pend[d.id];}});
+const send=(m,p)=>new Promise(r=>{const i=++id;pend[i]=r;ws.send(JSON.stringify({id:i,method:m,params:p}));});
+await new Promise(r=>ws.addEventListener('open',r));
+await send('Runtime.enable');
+await send('Page.navigate', {url:'http://127.0.0.1:9123/douyin/v21'});
+await sleep(7000);
+const ev = async e => { const r = await send('Runtime.evaluate',{expression:e,returnByValue:true,awaitPromise:true}); if(r.result?.exceptionDetails) return 'ERR:'+JSON.stringify(r.result.exceptionDetails).slice(0,300); return r.result?.result?.value; };
+console.log('libData 类型/长度:', await ev(`JSON.stringify({isArr: Array.isArray(libData), len: (libData&&libData.length)||0, keys: libData&&typeof libData==='object'?Object.keys(libData).slice(0,12):null})`));
+console.log('libData 前1条:', await ev(`JSON.stringify((Array.isArray(libData)?libData[0]:libData)||null).slice(0,600)`));
+console.log('renderLib 源码前800:', await ev(`renderLib.toString().slice(0,800)`));
+ws.close(); proc.kill();

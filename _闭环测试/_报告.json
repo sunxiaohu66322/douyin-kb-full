@@ -1,0 +1,370 @@
+{
+ "at": "2026-10-11 23:54:42",
+ "model": "qwen3-vl:2b",
+ "total": 10,
+ "items": [
+  {
+   "aweme_id": "7599983401172553014",
+   "title": "邪修！3招教你如何保持AI视频的人物一致性 邪修！3招教你如何保持AI视频的人物一致性 我发现90%的人保持人物一致性的做法是先用AI生一张人物 然后再把这张图当成参考来生视频 这……版本过低，升级后可展示全部信息",
+   "steps": {
+    "vlm": "ok",
+    "draft": "ok",
+    "card": "ok",
+    "wiki": "ok",
+    "tag": "ok",
+    "classify": "ok"
+   },
+   "files": {
+    "vlm_md": "J:\\抖音视频\\_理解\\邪修3招教你如何保持ai视频的人物一致性邪修3招教你如何保持ai.md",
+    "vlm_json": "J:\\抖音视频\\_理解\\邪修3招教你如何保持ai视频的人物一致性邪修3招教你如何保持ai.json",
+    "draft": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\2-知识稿\\邪修3招教你如何保持ai视频的人物一致性邪修3招教你如何保持ai.md",
+    "card": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\3-知识卡\\邪修3招教你如何保持ai视频的人物一致性邪修3招教你如何保持ai.md",
+    "wiki": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\4-Wiki词条\\邪修3招教你如何保持ai视频的人物一致性邪修3招教你如何保持ai.md",
+    "tags": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\5-标签\\邪修3招教你如何保持ai视频的人物一致性邪修3招教你如何保持ai.json",
+    "final": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\6-分类归档\\知识库与检索\\2026-10-09-邪修！3招教你如何保持AI视频的人物一致性 邪修！3招教你如何保持AI视频的人物一致性 我发现90%的人保持人物一致性的.md"
+   },
+   "wiki": {
+    "TITLE": "AI视频生成中的人物一致性实现方法",
+    "SUMMARY": "在AI视频生成中通过拆分处理人物、固定动作序列和融合场景来维持角色形象一致性和自然融入环境的方法指南",
+    "TAGS": "知识库, 视频生成, 人物一致性, AI工具, 模型推理, 序列生成",
+    "CATEGORY": "知识库与检索",
+    "GRADE": "A"
+   },
+   "tags": [
+    "知识库",
+    "视频生成",
+    "人物一致性",
+    "AI工具",
+    "模型推理",
+    "序列生成"
+   ],
+   "category": "知识库与检索"
+  },
+  {
+   "aweme_id": "7694185720210900815",
+   "title": "AI控制电脑还卡5秒？Third Hand把延迟干到亚秒级？ #科技#ai#人工智能#热点#科技改变生活",
+   "steps": {
+    "vlm": "ok",
+    "draft": "ok",
+    "card": "ok",
+    "wiki": "ok",
+    "tag": "ok",
+    "classify": "ok"
+   },
+   "files": {
+    "vlm_md": "J:\\抖音视频\\_理解\\ai控制电脑还卡5秒thirdhand把延迟干到亚秒级科技ai人.md",
+    "vlm_json": "J:\\抖音视频\\_理解\\ai控制电脑还卡5秒thirdhand把延迟干到亚秒级科技ai人.json",
+    "draft": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\2-知识稿\\ai控制电脑还卡5秒thirdhand把延迟干到亚秒级科技ai人.md",
+    "card": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\3-知识卡\\ai控制电脑还卡5秒thirdhand把延迟干到亚秒级科技ai人.md",
+    "wiki": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\4-Wiki词条\\ai控制电脑还卡5秒thirdhand把延迟干到亚秒级科技ai人.md",
+    "tags": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\5-标签\\ai控制电脑还卡5秒thirdhand把延迟干到亚秒级科技ai人.json",
+    "final": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\6-分类归档\\本地部署与工具\\2026-10-08-AI控制电脑还卡5秒？Third Hand把延迟干到亚秒级？ #科技#ai#人工智能#热点#科技改变生活.md"
+   },
+   "wiki": {
+    "TITLE": "优化系统延迟的Jav构建工具方案",
+    "SUMMARY": "使用Jav构建工具配置参数将系统延迟降至亚秒级，避免依赖LM，实现低延迟应用部署。",
+    "TAGS": "Jav构建工具, 系统延迟优化, 本地部署, 编码助手, 开源项目",
+    "CATEGORY": "本地部署与工具",
+    "GRADE": "A"
+   },
+   "tags": [
+    "Jav构建工具",
+    "系统延迟优化",
+    "本地部署",
+    "编码助手",
+    "开源项目"
+   ],
+   "category": "本地部署与工具"
+  },
+  {
+   "aweme_id": "7685828009873943034",
+   "title": "去除文章ai味两步就够了 2026版，deepeek去除文章ai味两步操作指令。这次更新特征词汇，和指令都做了大的改动。#降低aigc #deepseek #ai #ai使用技巧 ……版本过低，升级后可展示全部信息",
+   "steps": {
+    "vlm": "ok",
+    "draft": "ok",
+    "card": "ok",
+    "wiki": "ok",
+    "tag": "ok",
+    "classify": "ok"
+   },
+   "files": {
+    "vlm_md": "J:\\抖音视频\\_理解\\去除文章ai味两步就够了2026版deepeek去除文章ai味两.md",
+    "vlm_json": "J:\\抖音视频\\_理解\\去除文章ai味两步就够了2026版deepeek去除文章ai味两.json",
+    "draft": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\2-知识稿\\去除文章ai味两步就够了2026版deepeek去除文章ai味两.md",
+    "card": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\3-知识卡\\去除文章ai味两步就够了2026版deepeek去除文章ai味两.md",
+    "wiki": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\4-Wiki词条\\去除文章ai味两步就够了2026版deepeek去除文章ai味两.md",
+    "tags": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\5-标签\\去除文章ai味两步就够了2026版deepeek去除文章ai味两.json",
+    "final": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\6-分类归档\\本地部署与工具\\2026-10-08-去除文章ai味两步就够了 2026版，deepeek去除文章ai味两步操作指令。这次更新特征词汇，和指令都做了大的改动。.md"
+   },
+   "wiki": {
+    "TITLE": "Deepseq 消除AI痕迹优化修改质量",
+    "SUMMARY": "使用Deepseq工具通过专用词库和指令命令消除文本AI痕迹并提升修改质量。",
+    "TAGS": "本地部署与工具, 文本处理, AI痕迹去除, 写作辅助",
+    "CATEGORY": "本地部署与工具",
+    "GRADE": "A"
+   },
+   "tags": [
+    "本地部署与工具",
+    "文本处理",
+    "AI痕迹去除",
+    "写作辅助"
+   ],
+   "category": "本地部署与工具"
+  },
+  {
+   "aweme_id": "7693959578320440576",
+   "title": "谷歌免费工具，一眼识别AI假内容 谷歌 SynthID 免费开放，一键识别 AI 生成的图片、视频、音频 #AI #人工智能 #科技资讯",
+   "steps": {
+    "vlm": "ok",
+    "draft": "ok",
+    "card": "ok",
+    "wiki": "ok",
+    "tag": "ok",
+    "classify": "ok"
+   },
+   "files": {
+    "vlm_md": "J:\\抖音视频\\_理解\\谷歌免费工具一眼识别ai假内容谷歌synthid免费开放一键识别.md",
+    "vlm_json": "J:\\抖音视频\\_理解\\谷歌免费工具一眼识别ai假内容谷歌synthid免费开放一键识别.json",
+    "draft": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\2-知识稿\\谷歌免费工具一眼识别ai假内容谷歌synthid免费开放一键识别.md",
+    "card": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\3-知识卡\\谷歌免费工具一眼识别ai假内容谷歌synthid免费开放一键识别.md",
+    "wiki": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\4-Wiki词条\\谷歌免费工具一眼识别ai假内容谷歌synthid免费开放一键识别.md",
+    "tags": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\5-标签\\谷歌免费工具一眼识别ai假内容谷歌synthid免费开放一键识别.json",
+    "final": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\6-分类归档\\本地部署与工具\\2026-10-08-谷歌免费工具，一眼识别AI假内容 谷歌 SynthID 免费开放，一键识别 AI 生成的图片、视频、音频 #AI #人工.md"
+   },
+   "wiki": {
+    "TITLE": "SynthID AI假内容检测工具",
+    "SUMMARY": "SynthID提供免费服务，快速验证图片、视频和音频是否为AI生成。",
+    "TAGS": "AI检测, 内容审核, 工具推荐, 免费服务",
+    "CATEGORY": "本地部署与工具",
+    "GRADE": "A"
+   },
+   "tags": [
+    "AI检测",
+    "内容审核",
+    "工具推荐",
+    "免费服务"
+   ],
+   "category": "本地部署与工具"
+  },
+  {
+   "aweme_id": "7693803117021094577",
+   "title": "做重大决策之前，先让 AI 唱反调#每天一个跨境小知识 #跨境电商雷区 #外贸社媒实战 #知识管理工具 #it黑话",
+   "steps": {
+    "vlm": "ok",
+    "draft": "ok",
+    "card": "ok",
+    "wiki": "ok",
+    "tag": "ok",
+    "classify": "ok"
+   },
+   "files": {
+    "vlm_md": "J:\\抖音视频\\_理解\\做重大决策之前先让ai唱反调每天一个跨境小知识跨境电商雷区外贸社.md",
+    "vlm_json": "J:\\抖音视频\\_理解\\做重大决策之前先让ai唱反调每天一个跨境小知识跨境电商雷区外贸社.json",
+    "draft": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\2-知识稿\\做重大决策之前先让ai唱反调每天一个跨境小知识跨境电商雷区外贸社.md",
+    "card": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\3-知识卡\\做重大决策之前先让ai唱反调每天一个跨境小知识跨境电商雷区外贸社.md",
+    "wiki": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\4-Wiki词条\\做重大决策之前先让ai唱反调每天一个跨境小知识跨境电商雷区外贸社.md",
+    "tags": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\5-标签\\做重大决策之前先让ai唱反调每天一个跨境小知识跨境电商雷区外贸社.json",
+    "final": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\6-分类归档\\知识库与检索\\2026-10-08-做重大决策之前，先让 AI 唱反调#每天一个跨境小知识 #跨境电商雷区 #外贸社媒实战 #知识管理工具 #it黑话.md"
+   },
+   "wiki": {
+    "TITLE": "DissSkill 方案审査五大视角指南",
+    "SUMMARY": "利用DissSkill工具按苏格拉底、产品专家、芒格、搭板布和未来我五维度执行方案审查，输入参数验证逻辑漏洞与风险。",
+    "TAGS": "知识库与检索, 模型与推理, 本地部署与工具, 编码助手",
+    "CATEGORY": "知识库与检索",
+    "GRADE": "A"
+   },
+   "tags": [
+    "知识库与检索",
+    "模型与推理",
+    "本地部署与工具",
+    "编码助手"
+   ],
+   "category": "知识库与检索"
+  },
+  {
+   "aweme_id": "7693955374822575360",
+   "title": "MediaCrawler：6.4万Star背后，怎样减少爬虫签名维护的麻烦？ #数据采集  #逆向工程  #创作灵感  #我的长长长假   #假期偷偷卷成ai人",
+   "steps": {
+    "vlm": "ok",
+    "draft": "ok",
+    "card": "ok",
+    "wiki": "ok",
+    "tag": "ok",
+    "classify": "ok"
+   },
+   "files": {
+    "vlm_md": "J:\\抖音视频\\_理解\\mediacrawler64万star背后怎样减少爬虫签名维护的.md",
+    "vlm_json": "J:\\抖音视频\\_理解\\mediacrawler64万star背后怎样减少爬虫签名维护的.json",
+    "draft": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\2-知识稿\\mediacrawler64万star背后怎样减少爬虫签名维护的.md",
+    "card": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\3-知识卡\\mediacrawler64万star背后怎样减少爬虫签名维护的.md",
+    "wiki": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\4-Wiki词条\\mediacrawler64万star背后怎样减少爬虫签名维护的.md",
+    "tags": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\5-标签\\mediacrawler64万star背后怎样减少爬虫签名维护的.json",
+    "final": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\6-分类归档\\采集与自动化\\2026-10-08-MediaCrawler：6.4万Star背后，怎样减少爬虫签名维护的麻烦？ #数据采集  #逆向工程  #创作灵感  .md"
+   },
+   "wiki": {
+    "TITLE": "MediaCrawler自动化数据采集解决方案",
+    "SUMMARY": "通过配置MediaCrawler的浏览器执行签名参数和平台特定设置，解决自动化数据采集中的浏览器签名逻辑与HTTP 461状态码异常问题。具体包括指定登录后浏览器环境、处理461状态码及区分运行边界与功能许可边界。",
+    "TAGS": "数据采集, 自动化工具, 浏览器签名处理, HTTP 461异常",
+    "CATEGORY": "采集与自动化",
+    "GRADE": "A"
+   },
+   "tags": [
+    "数据采集",
+    "自动化工具",
+    "浏览器签名处理",
+    "HTTP 461异常"
+   ],
+   "category": "采集与自动化"
+  },
+  {
+   "aweme_id": "7687499500474829786",
+   "title": "vibecoding大赏|如果让我回到第一次用 DSH 的那天……我其他什么都不装，也要先装这五个 skill。#github项目 #vibecoding #vibecoding大……版本过低，升级后可展示全部信息",
+   "steps": {
+    "vlm": "ok",
+    "draft": "ok",
+    "card": "ok",
+    "wiki": "ok",
+    "tag": "ok",
+    "classify": "ok"
+   },
+   "files": {
+    "vlm_md": "J:\\抖音视频\\_理解\\vibecoding大赏如果让我回到第一次用dsh的那天……我其.md",
+    "vlm_json": "J:\\抖音视频\\_理解\\vibecoding大赏如果让我回到第一次用dsh的那天……我其.json",
+    "draft": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\2-知识稿\\vibecoding大赏如果让我回到第一次用dsh的那天……我其.md",
+    "card": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\3-知识卡\\vibecoding大赏如果让我回到第一次用dsh的那天……我其.md",
+    "wiki": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\4-Wiki词条\\vibecoding大赏如果让我回到第一次用dsh的那天……我其.md",
+    "tags": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\5-标签\\vibecoding大赏如果让我回到第一次用dsh的那天……我其.json",
+    "final": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\6-分类归档\\Agent与智能体\\2026-10-08-vibecoding大赏_如果让我回到第一次用 DSH 的那天……我其他什么都不装，也要先装这五个 skill。#git.md"
+   },
+   "wiki": {
+    "TITLE": "DeepSeek Harness技能复用方法",
+    "SUMMARY": "掌握DeepSeek Harness技能复用方法，通过archify、memos等工具快速部署AI技能，节省成本并加速工作流程。",
+    "TAGS": "Agent与智能体, 知识库与检索, 本地部署与工具, 运营与商业",
+    "CATEGORY": "Agent与智能体",
+    "GRADE": "A"
+   },
+   "tags": [
+    "Agent与智能体",
+    "知识库与检索",
+    "本地部署与工具",
+    "运营与商业"
+   ],
+   "category": "Agent与智能体"
+  },
+  {
+   "aweme_id": "7692664113733963058",
+   "title": "Codex用着不顺手？试试这10个小技巧 #AI #CODEX",
+   "steps": {
+    "vlm": "ok",
+    "draft": "ok",
+    "card": "ok",
+    "wiki": "ok",
+    "tag": "ok",
+    "classify": "ok"
+   },
+   "files": {
+    "vlm_md": "J:\\抖音视频\\_理解\\codex用着不顺手试试这10个小技巧aicodex.md",
+    "vlm_json": "J:\\抖音视频\\_理解\\codex用着不顺手试试这10个小技巧aicodex.json",
+    "draft": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\2-知识稿\\codex用着不顺手试试这10个小技巧aicodex.md",
+    "card": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\3-知识卡\\codex用着不顺手试试这10个小技巧aicodex.md",
+    "wiki": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\4-Wiki词条\\codex用着不顺手试试这10个小技巧aicodex.md",
+    "tags": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\5-标签\\codex用着不顺手试试这10个小技巧aicodex.json",
+    "final": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\6-分类归档\\编码助手\\2026-10-08-Codex用着不顺手？试试这10个小技巧 #AI #CODEX.md"
+   },
+   "wiki": {
+    "TITLE": "CodeX 访谈引语主语引整理操作指南",
+    "SUMMARY": "在CodeX软件中，针对访谈引语与主语引的分步处理操作指南，包含设置参数、读取对话及关联时间间隔等关键步骤。",
+    "TAGS": "知识库与检索, 编码助手, 操作指南, 本地部署与工具",
+    "CATEGORY": "编码助手",
+    "GRADE": "A"
+   },
+   "tags": [
+    "知识库与检索",
+    "编码助手",
+    "操作指南",
+    "本地部署与工具"
+   ],
+   "category": "编码助手"
+  },
+  {
+   "aweme_id": "7692811911691308351",
+   "title": "一个 Agent 忙不过来？派出它的分身 复杂任务全塞给一个 Agent，上下文很快塞满、开始忘事。派出子 Agent 分身：各干各的、并行开工，只交回结果，主 Agent 保持清爽。代价是什么？什么任务适合拆、什么任务不能拆？ #AI编程  #人工智能  #Agent  #多智能体",
+   "steps": {
+    "vlm": "ok",
+    "draft": "ok",
+    "card": "ok",
+    "wiki": "ok",
+    "tag": "ok",
+    "classify": "ok"
+   },
+   "files": {
+    "vlm_md": "J:\\抖音视频\\_理解\\一个agent忙不过来派出它的分身复杂任务全塞给一个agent上.md",
+    "vlm_json": "J:\\抖音视频\\_理解\\一个agent忙不过来派出它的分身复杂任务全塞给一个agent上.json",
+    "draft": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\2-知识稿\\一个agent忙不过来派出它的分身复杂任务全塞给一个agent上.md",
+    "card": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\3-知识卡\\一个agent忙不过来派出它的分身复杂任务全塞给一个agent上.md",
+    "wiki": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\4-Wiki词条\\一个agent忙不过来派出它的分身复杂任务全塞给一个agent上.md",
+    "tags": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\5-标签\\一个agent忙不过来派出它的分身复杂任务全塞给一个agent上.json",
+    "final": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\6-分类归档\\Agent与智能体\\2026-10-08-一个 Agent 忙不过来？派出它的分身 复杂任务全塞给一个 Agent，上下文很快塞满、开始忘事。派出子 Agent .md"
+   },
+   "wiki": {
+    "TITLE": "Agent分身处理大型网站任务",
+    "SUMMARY": "通过拆分任务页面、配置子Agent和主Agent，避免上下文爆炸，提升大型网站任务处理效率",
+    "TAGS": "知识库与检索, 本地部署与工具, 编码助手, 任务分配, Agent管理",
+    "CATEGORY": "Agent与智能体",
+    "GRADE": "A"
+   },
+   "tags": [
+    "知识库与检索",
+    "本地部署与工具",
+    "编码助手",
+    "任务分配",
+    "Agent管理"
+   ],
+   "category": "Agent与智能体"
+  },
+  {
+   "aweme_id": "7693725770547596587",
+   "title": "AI 画界面总是变样？一份开源文件锁住 该开源工具可将视觉规范拆分为机器可读的YAML格式数值内容与人可理解的说明内容，供AI读取使用以稳定AI生成界面的统一风格，同时自带检查、对比、导出功能，可排查规范修改错误，也可导出为前端可用格式。\n#AI #开源 #AI工具 #前端开发 #设计系统",
+   "steps": {
+    "vlm": "ok",
+    "draft": "ok",
+    "card": "ok",
+    "wiki": "ok",
+    "tag": "ok",
+    "classify": "ok"
+   },
+   "files": {
+    "vlm_md": "J:\\抖音视频\\_理解\\ai画界面总是变样一份开源文件锁住该开源工具可将视觉规范拆分为机.md",
+    "vlm_json": "J:\\抖音视频\\_理解\\ai画界面总是变样一份开源文件锁住该开源工具可将视觉规范拆分为机.json",
+    "draft": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\2-知识稿\\ai画界面总是变样一份开源文件锁住该开源工具可将视觉规范拆分为机.md",
+    "card": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\3-知识卡\\ai画界面总是变样一份开源文件锁住该开源工具可将视觉规范拆分为机.md",
+    "wiki": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\4-Wiki词条\\ai画界面总是变样一份开源文件锁住该开源工具可将视觉规范拆分为机.md",
+    "tags": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\5-标签\\ai画界面总是变样一份开源文件锁住该开源工具可将视觉规范拆分为机.json",
+    "final": "G:\\Users\\Administrator\\Documents\\deepseek-harness\\default-workspace\\重建车间\\_闭环测试\\6-分类归档\\本地部署与工具\\2026-10-08-AI 画界面总是变样？一份开源文件锁住 该开源工具可将视觉规范拆分为机器可读的YAML格式数值内容与人可理解的说明内容，.md"
+   },
+   "wiki": {
+    "TITLE": "使用DESIGN.md规范创建AI视觉系统标准",
+    "SUMMARY": "通过YAML定义设计参数、JSON验证令牌引用和自动化工具部署标准化AI视觉系统",
+    "TAGS": "AI视觉系统,设计规范,本地部署与工具,编码助手",
+    "CATEGORY": "本地部署与工具",
+    "GRADE": "A"
+   },
+   "tags": [
+    "AI视觉系统",
+    "设计规范",
+    "本地部署与工具",
+    "编码助手"
+   ],
+   "category": "本地部署与工具"
+  }
+ ],
+ "steps": {
+  "vlm": 10,
+  "draft": 10,
+  "card": 10,
+  "wiki": 10,
+  "tag": 10,
+  "classify": 10
+ },
+ "elapsed": 790.5
+}

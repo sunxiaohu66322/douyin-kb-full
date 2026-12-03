@@ -1,0 +1,2714 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<!-- ★2026-11-04：页面级错误捕获。原先脚本里一有异常就静默半死（数据不加载、
+     页面只剩空壳），而浏览器控制台在远程/自动化环境里看不到。
+     现在所有未捕获异常与 Promise 拒绝都记进 window.__ERRS，可用
+     page.evaluate("window.__ERRS") 直接读出原因。 -->
+<script>
+window.__ERRS = [];
+window.addEventListener('error', function(e){
+  try{ window.__ERRS.push('ERR ' + (e.message||'') + ' @' + (e.filename||'').split('/').pop() + ':' + (e.lineno||0) + ':' + (e.colno||0)); }catch(_){}
+});
+window.addEventListener('unhandledrejection', function(e){
+  try{ var r=e.reason; window.__ERRS.push('REJECT ' + ((r && (r.stack||r.message)) || String(r)).slice(0,300)); }catch(_){}
+});
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>抖音媒体库 · V2 原型</title>
+<style>
+:root{
+  --bg:#0a0c10; --panel:#12151b; --card:#181c23; --card2:#1e232c; --line:#232833;
+  --txt:#e8ecf3; --dim:#8b95a7; --dim2:#5d6675;
+  --accent:#3b82f6; --accent2:#60a5fa; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444;
+  --r:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--txt); font:14px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  overflow:hidden; -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input{font:inherit}
+
+/* ---------- header ---------- */
+header{
+  height:56px;display:flex;align-items:center;gap:18px;padding:0 20px;
+  background:var(--panel);border-bottom:1px solid var(--line);position:relative;z-index:20;
+}
+.logo{display:flex;align-items:center;gap:9px;font-weight:600;letter-spacing:.3px;white-space:nowrap}
+.logo i{
+  width:26px;height:26px;border-radius:7px;display:grid;place-items:center;
+  background:linear-gradient(135deg,#3b82f6,#8b5cf6);font-style:normal;font-size:13px;
+}
+.tabs{display:flex;gap:4px;background:#0d1015;padding:4px;border-radius:9px}
+.tab{
+  padding:7px 16px;border-radius:6px;color:var(--dim);font-size:13.5px;white-space:nowrap;
+  transition:.15s;display:flex;align-items:center;gap:7px;
+}
+.tab:hover{color:var(--txt);background:#161b22}
+.tab.on{background:var(--accent);color:#fff;box-shadow:0 2px 10px rgba(59,130,246,.35)}
+.tab b{font-weight:500;font-size:11.5px;opacity:.75;background:rgba(255,255,255,.13);padding:1px 6px;border-radius:20px}
+.tab.on b{background:rgba(255,255,255,.25);opacity:1}
+.spacer{flex:1}
+.search{
+  display:flex;align-items:center;gap:8px;background:#0d1015;border:1px solid var(--line);
+  border-radius:8px;padding:7px 12px;width:240px;transition:.15s;
+}
+.search:focus-within{border-color:var(--accent);width:300px}
+.search input{background:none;border:0;outline:0;color:var(--txt);width:100%;font-size:13px}
+.search input::placeholder{color:var(--dim2)}
+.toggle{
+  display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:8px;
+  border:1px solid var(--line);color:var(--dim);font-size:13px;white-space:nowrap;transition:.15s;
+}
+.toggle:hover{border-color:var(--accent);color:var(--txt)}
+.toggle.on{background:rgba(59,130,246,.14);border-color:var(--accent);color:var(--accent2)}
+.sw{width:30px;height:17px;border-radius:20px;background:#2b3240;position:relative;transition:.18s;flex:none}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#8b95a7;transition:.18s}
+.toggle.on .sw{background:var(--accent)}
+.toggle.on .sw::after{left:15px;background:#fff}
+
+/* ---------- layout ---------- */
+/* 2026-10-24 修「海报墙左侧大面积空白」：
+   #flowBar 是 main 的第一个子元素，而 main 原来是 display:flex（默认 row），
+   于是一条本该横在顶部的流水状态条被挤成左侧 331px 的竖条，把海报墙推到了 x=331。
+   加 flex-direction:column 后：#flowBar 回到顶部横条，pane 占满剩余宽度，一行改动。 */
+main{height:calc(100vh - 56px);display:flex;flex-direction:column;overflow:hidden}
+.pane{flex:1;display:none;flex-direction:column;overflow:hidden;min-width:0}
+.pane.on{display:flex}
+
+/* ---------- 一键流水状态条（2026-10-24 阶段 A 收尾）----------
+   为什么要它：V2 原来完全读不到一键流水的状态，V1 那边被环境预检拦下
+   （blocked）时，V2 上什么提示都没有 —— 用户只看到「点了没反应」。
+   这里把后端的 state / blocked / preflight 原样摊开，不前端猜原因。 */
+.flowbar{
+  display:none;align-items:center;gap:10px;padding:9px 20px;font-size:13px;
+  border-bottom:1px solid var(--line);background:#141922;flex-wrap:wrap;
+}
+.flowbar.on{display:flex}
+.flowbar .dot{width:8px;height:8px;border-radius:50%;background:#5d6675;flex:0 0 auto}
+.flowbar.st-running{background:#101b2b;border-bottom-color:#1d3a5c}
+.flowbar.st-running .dot{background:#4ea1ff;box-shadow:0 0 0 3px rgba(78,161,255,.15)}
+.flowbar.st-blocked{background:#2a1417;border-bottom-color:#5c2329}
+.flowbar.st-blocked .dot{background:#ff5d5d;box-shadow:0 0 0 3px rgba(255,93,93,.15)}
+.flowbar.st-paused{background:#2a2413;border-bottom-color:#5c4a1f}
+.flowbar.st-paused .dot{background:#ffc44d}
+.flowbar.st-ok{background:#12201a;border-bottom-color:#1f4634}
+.flowbar.st-ok .dot{background:#38d39f}
+.flowbar .lbl{font-weight:600;color:#e8edf5}
+.flowbar .note{color:#8b95a7;flex:1;min-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flowbar .bl{color:#ff9b9b;font-size:12px}
+.flowbar button{
+  padding:5px 12px;border-radius:7px;border:1px solid #2b3444;background:#1b222d;
+  color:#cdd6e4;font-size:12.5px;cursor:pointer;white-space:nowrap;
+}
+.flowbar button:hover{border-color:var(--accent);color:#fff}
+.flowbar button.warn{border-color:#5c2329;color:#ff9b9b}
+.flowbar button.prim{border-color:var(--accent);background:var(--accent);color:#fff}
+
+.toolbar{
+  display:flex;align-items:center;gap:10px;padding:12px 20px;flex-wrap:wrap;
+  border-bottom:1px solid var(--line);background:var(--panel);
+}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  padding:5px 12px;border-radius:20px;background:#0d1015;border:1px solid var(--line);
+  color:var(--dim);font-size:12.5px;white-space:nowrap;transition:.15s;
+}
+.chip:hover{border-color:var(--accent);color:var(--txt)}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip span{opacity:.65;font-size:11px;margin-left:5px}
+select{
+  background:#0d1015;border:1px solid var(--line);color:var(--dim);border-radius:7px;
+  padding:6px 10px;font-size:12.5px;outline:0;cursor:pointer;
+}
+select:hover{border-color:var(--accent);color:var(--txt)}
+.count{color:var(--dim2);font-size:12.5px;margin-left:auto;white-space:nowrap}
+
+.scroll{flex:1;overflow-y:auto;padding:18px 20px 60px;scrollbar-width:thin;scrollbar-color:#2b3240 transparent}
+.scroll::-webkit-scrollbar{width:9px}
+.scroll::-webkit-scrollbar-thumb{background:#2b3240;border-radius:9px;border:2px solid var(--bg)}
+
+/* ---------- grid ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px}
+.card{
+  position:relative;border-radius:var(--r);overflow:hidden;background:var(--card);
+  cursor:pointer;transition:transform .16s,box-shadow .16s;border:1px solid transparent;
+}
+/* 2026-10-24 修「鼠标移到按钮按钮就消失」：
+   原来 hover 时整卡 translateY(-3px) —— 光标静止时卡在动，会把鼠标"甩出"卡片，
+   :hover 立刻断 → 操作层闪现又消失。改成只做投影/描边，几何尺寸一动不动。 */
+.card:hover{box-shadow:0 8px 24px rgba(0,0,0,.5);border-color:#2f3745}
+.card.sel{outline:2px solid var(--accent);outline-offset:-2px}
+.thumb{aspect-ratio:9/16;background:linear-gradient(160deg,#161b23,#0e1116);position:relative;overflow:hidden}
+/* ── P1：状态圆点（绿=已下载 红=未下载 黄=图文 蓝=已理解 灰=有完整字幕）──
+   ★2026-11-09 主人：「我的媒体库应该是同步收藏夹全部数据，主图左上角做区分：
+     已下载到本地=绿色，没有下载到本地=红色；灰色是什么意思？」
+     ⇒ 第一个点改成下载状态二选一（绿/红），灰色明确为 STT 完整字幕。 */
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px;
+     box-shadow:0 0 0 1.5px #0009,0 0 6px currentColor;vertical-align:middle}
+.dot.g{background:#31c46b;color:#31c46b}
+.dot.r{background:#f0555d;color:#f0555d}
+.dot.y{background:#e8b339;color:#e8b339}
+.dot.b{background:#4a9eff;color:#4a9eff}
+.dot.s{background:#98a2b3;color:#98a2b3}
+.dots{position:absolute;left:6px;top:6px;display:flex;align-items:center;
+      background:#0009;border-radius:20px;padding:3px 6px;backdrop-filter:blur(3px)}
+/* ── P1：悬停浮层，标题盖在封面内，不改卡片尺寸/网格 ── */
+.hl{position:absolute;left:0;right:0;bottom:0;padding:18px 7px 7px;
+    background:linear-gradient(transparent,#000d 35%);color:#fff;font-size:11.5px;
+    line-height:1.35;opacity:0;transition:opacity .16s;pointer-events:none;
+    max-height:64%;overflow:hidden;word-break:break-all}
+.card:hover .hl{opacity:1}
+/* ── P1：悬停 1 秒后出现的上下操作 ──
+   2026-10-24 修（主人报「按钮太小，鼠标移过去就消失」）：
+   ① 按钮 24px → 34px，热区够大（高 DPI 下也好点）
+   ② 离开时延迟 260ms 才淡出 —— 从图片挪到按钮有一小段空隙，不延迟必然断
+   ③ 按钮加 padding 外扩热区，视觉不变但可点范围更大 */
+.acts{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;
+      opacity:0;transform:translateX(6px);pointer-events:none;
+      transition:opacity .16s ease .26s,transform .16s ease .26s}
+.card:hover .acts.on{opacity:1;transform:none;pointer-events:auto;
+      transition-delay:0s,0s}
+.acts b{width:34px;height:34px;display:flex;align-items:center;justify-content:center;
+   background:#0f1520f2;border:1px solid #2c3849;border-radius:9px;cursor:pointer;
+   font-size:17px;color:#cfd8e5;user-select:none;box-shadow:0 2px 8px #0007}
+.acts b:hover{background:#1b2534;border-color:#3f9cff;color:#fff}
+/* ── P0：封面可信度角标（2026-10-24 改：不再清空封面，改为角标告知）── */
+.cwarn{position:absolute;right:6px;bottom:6px;width:16px;height:16px;border-radius:50%;
+  background:rgba(180,120,0,.92);color:#fff;font:700 11px/16px system-ui;font-style:normal;
+  text-align:center;cursor:help;box-shadow:0 1px 4px rgba(0,0,0,.3);z-index:2}
+.thumb .ph.bad{color:#8b93a3;font-size:11px;text-align:center;padding:10px;gap:5px;
+   background:repeating-linear-gradient(45deg,#141920,#141920 8px,#171d26 8px,#171d26 16px)}
+.thumb .ph.bad b{color:#e8b339;font-size:12px;display:block;margin-bottom:4px}
+.thumb .ph.bad span{font-size:10.5px;line-height:1.3}
+/* ── P0：旧系统入口条 ── */
+#oldbar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+   flex-wrap:wrap;padding:7px 12px;background:#0c1016ee;border-bottom:1px solid #202836;
+   font-size:12px;backdrop-filter:blur(6px)}
+#oldbar .ttl{color:#7d8798;margin-right:4px}
+#oldbar a{color:#9fc3ea;text-decoration:none;padding:3px 9px;border:1px solid #2a3444;
+   border-radius:7px;background:#121821}
+#oldbar a:hover{color:#fff;border-color:#3f9cff;background:#18222f}
+.thumb video,.thumb img{width:100%;height:100%;object-fit:cover;display:block;background:#0e1116}
+.thumb .ph{
+  position:absolute;inset:0;display:grid;place-items:center;color:#2c3440;
+  font-size:26px;font-weight:600;letter-spacing:1px;
+}
+.badges{position:absolute;top:7px;left:7px;display:flex;flex-direction:column;gap:4px;z-index:3}
+/* ── 2026-11-04 主人要求：卡片左上角一个点，点它可以把这条转到别的收藏夹 ──
+   为什么放左上角：原来的角标（未下载）/状态圆点都在左上，右下有角标、
+   右上悬停出批量按钮，左下是标题浮层 —— 只剩左上能稳定点到。
+   有点的卡片，把原有角标整体下移，避免叠在一起。 */
+.mvdot{position:absolute;left:6px;top:6px;z-index:7;width:20px;height:20px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  background:rgba(10,12,16,.72);border:1px solid rgba(255,255,255,.18);color:#cfd8e5;
+  font:700 11px/1 system-ui;letter-spacing:.5px;backdrop-filter:blur(8px);
+  opacity:.55;transition:opacity .15s,background .15s;user-select:none}
+.card:hover .mvdot{opacity:1}
+.mvdot:hover{background:#7C3AED;border-color:#a78bfa;color:#fff}
+.card.hasmv .badges{top:32px}
+.card.hasmv .dots{top:32px}
+.bd{
+  font-size:10.5px;padding:2px 7px;border-radius:5px;font-weight:500;backdrop-filter:blur(8px);
+  background:rgba(10,12,16,.72);border:1px solid rgba(255,255,255,.1);
+}
+.bd.ok{color:#6ee7a8;border-color:rgba(34,197,94,.4)}
+.bd.sr{color:#93c5fd;border-color:rgba(59,130,246,.4)}
+.bd.vm{color:#c4b5fd;border-color:rgba(139,92,246,.4)}
+.bd.img{color:#fbbf24;border-color:rgba(245,158,11,.4)}
+.dur{
+  position:absolute;bottom:7px;right:7px;font-size:10.5px;padding:2px 6px;border-radius:4px;
+  background:rgba(10,12,16,.78);color:#cbd5e1;z-index:3;
+}
+/* 2026-10-26：收藏夹待下载没有封面图（库里没存 cover_url），
+   原来格子里只有 var(--ph) 那个 #2c3440 的「待」字，在深底上几乎看不见 → 一片空白。
+   改为把标题搬进格子当「文字封面」，按标题长度分级字号。 */
+.txcov{
+  position:absolute;inset:0;padding:12px 11px 26px;display:flex;align-items:flex-start;
+  background:linear-gradient(150deg,#1d2430 0%,#151b24 55%,#10141b 100%);
+  overflow:hidden;
+}
+.txcov b{
+  color:#b7c3d4;font-size:12.5px;line-height:1.45;font-weight:600;
+  display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;
+  word-break:break-word;
+}
+.txcov.sm b{font-size:11px;-webkit-line-clamp:6}
+.txcov.xs b{font-size:10px;line-height:1.4;-webkit-line-clamp:7;color:#a3aec0}
+.selnone{
+  position:absolute;top:7px;right:7px;width:20px;height:20px;border-radius:5px;z-index:4;
+  border:1.5px solid rgba(255,255,255,.35);background:rgba(10,12,16,.55);
+  display:grid;place-items:center;font-size:12px;color:transparent;transition:.12s;
+}
+.card:hover .selnone,.card.sel .selnone{opacity:1}
+.card.sel .selnone{background:var(--accent);border-color:var(--accent);color:#fff}
+.selnone.no{background:#3a2a2a;border-color:#5a3a3a;color:#a86b6b;cursor:not-allowed}
+.cap{padding:8px 9px 9px}
+.cap .t{
+  font-size:12.5px;line-height:1.38;color:#d3dae6;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.cap .m{font-size:11px;color:var(--dim2);margin-top:4px;display:flex;gap:6px;white-space:nowrap;overflow:hidden}
+.cap .m i{font-style:normal;overflow:hidden;text-overflow:ellipsis}
+body.notitle .cap{display:none}
+body.notitle .grid{grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}
+
+/* ---------- fav pane ---------- */
+.favwrap{display:flex;flex:1;overflow:hidden}
+.favside{
+  width:236px;flex:none;border-right:1px solid var(--line);overflow-y:auto;
+  background:var(--panel);padding:10px 8px;scrollbar-width:thin;
+}
+.favside::-webkit-scrollbar{width:7px}
+.favside::-webkit-scrollbar-thumb{background:#2b3240;border-radius:9px}
+.favitem{
+  display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:8px;cursor:pointer;
+  color:var(--dim);font-size:13px;transition:.12s;margin-bottom:2px;
+}
+.favitem:hover{background:#161b22;color:var(--txt)}
+.favitem.on{background:rgba(59,130,246,.15);color:var(--accent2)}
+.favitem .n{margin-left:auto;font-size:11px;color:var(--dim2);background:#0d1015;padding:1px 7px;border-radius:20px}
+.favitem.on .n{background:rgba(59,130,246,.25);color:var(--accent2)}
+.favitem .dot{width:6px;height:6px;border-radius:50%;background:#2f3745;flex:none}
+.favitem.on .dot{background:var(--accent)}
+
+/* ---------- list ---------- */
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{
+  display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--card);
+  border-radius:9px;border:1px solid transparent;cursor:pointer;transition:.13s;
+}
+.row:hover{background:var(--card2);border-color:#2f3745}
+.row.sel{border-color:var(--accent);background:rgba(59,130,246,.08)}
+.row .mini{width:44px;height:44px;border-radius:6px;background:#0e1116;overflow:hidden;flex:none;display:grid;place-items:center;color:#2c3440;font-size:11px}
+.row .mini video,.row .mini img{width:100%;height:100%;object-fit:cover}
+.row .main{flex:1;min-width:0}
+.row .tt{font-size:13px;color:#d3dae6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .meta{font-size:11.5px;color:var(--dim2);margin-top:3px;display:flex;gap:10px}
+.row .act{display:flex;gap:6px;flex:none}
+.minibtn{
+  padding:5px 11px;border-radius:6px;background:#0d1015;border:1px solid var(--line);
+  color:var(--dim);font-size:12px;transition:.13s;
+}
+.minibtn:hover{border-color:var(--accent);color:var(--accent2)}
+.minibtn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.minibtn.pri:hover{background:var(--accent2)}
+
+/* ---------- 居中媒体弹窗 mx（2026-10-25 新增）----------
+   点已下载的视频/图文卡片 → 居中大窗，视频自动播放，右侧同屏属性。
+   与右侧抽屉并存：抽屉留给「未下载 / 需下载这条」的场景。 */
+#mxMask{position:fixed;inset:0;background:rgba(0,0,0,.74);display:none;z-index:60;backdrop-filter:blur(4px)}
+#mxMask.on{display:block}
+#mx{
+  position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(1200px,94vw);height:min(760px,88vh);background:var(--panel);
+  border:1px solid var(--line);border-radius:14px;z-index:61;display:none;
+  grid-template-columns:1fr 340px;overflow:hidden;box-shadow:0 26px 90px rgba(0,0,0,.65);
+}
+#mx.on{display:grid}
+.mx-m{background:#000;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;min-width:0}
+.mx-m video{width:100%;height:100%;object-fit:contain;background:#000}
+.mx-m img{max-width:100%;max-height:100%;object-fit:contain}
+.mx-m .mx-noimg{color:#4a5568;font-size:14px;padding:24px;text-align:center;line-height:1.8}
+.mx-s{border-left:1px solid var(--line);overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;min-width:0}
+.mx-s::-webkit-scrollbar{width:8px}
+.mx-s::-webkit-scrollbar-thumb{background:#2b3240;border-radius:9px}
+.mx-hd{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex:none}
+.mx-hd .t{font-size:13px;color:var(--dim)}
+.mx-hd .x{margin-left:auto;width:30px;height:30px;border-radius:7px;display:grid;place-items:center;color:var(--dim);font-size:17px;cursor:pointer;flex:none}
+.mx-hd .x:hover{background:#1e232c;color:var(--txt)}
+.mx-hint{background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.32);color:#fcd34d;font-size:12px;padding:8px 10px;border-radius:7px;margin-bottom:12px;line-height:1.6;flex:none}
+.mx-m .mx-nav{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.74);border:1px solid #2b3240;border-radius:9px;padding:7px 12px}
+.mx-m .mx-nav .n{font-size:12px;color:#c3ccda;min-width:60px;text-align:center}
+
+/* ---------- drawer ---------- */
+#mask{
+  position:fixed;inset:0;background:rgba(0,0,0,.62);opacity:0;pointer-events:none;
+  transition:.22s;z-index:40;backdrop-filter:blur(3px);
+}
+#mask.on{opacity:1;pointer-events:auto}
+#drawer{
+  position:fixed;top:0;right:0;height:100vh;width:min(560px,92vw);background:var(--panel);
+  border-left:1px solid var(--line);transform:translateX(102%);transition:transform .26s cubic-bezier(.4,0,.2,1);
+  z-index:50;display:flex;flex-direction:column;
+}
+#drawer.on{transform:none}
+.dhead{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);flex:none}
+.dhead .x{width:30px;height:30px;border-radius:7px;display:grid;place-items:center;color:var(--dim);font-size:17px}
+.dhead .x:hover{background:#1e232c;color:var(--txt)}
+.dbody{flex:1;overflow-y:auto;padding:18px;scrollbar-width:thin}
+.dbody::-webkit-scrollbar{width:8px}
+.dbody::-webkit-scrollbar-thumb{background:#2b3240;border-radius:9px}
+.player{
+  width:100%;aspect-ratio:9/16;max-height:52vh;background:#000;border-radius:10px;
+  overflow:hidden;margin-bottom:16px;display:grid;place-items:center;
+}
+.player video{width:100%;height:100%;object-fit:contain;background:#000}
+.player img{width:100%;height:100%;object-fit:contain}
+.player .noimg{color:#3c4657;font-size:13px}
+.dtitle{font-size:15px;line-height:1.55;color:#eef2f8;margin-bottom:12px;user-select:text}
+.kv{display:grid;grid-template-columns:76px 1fr;gap:7px 12px;font-size:12.5px;margin-bottom:16px}
+.kv dt{color:var(--dim2)}
+.kv dd{color:#c3ccda;word-break:break-all;user-select:text}
+.dacts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}
+.dbtn{
+  display:flex;align-items:center;gap:8px;padding:10px 13px;border-radius:8px;
+  background:var(--card);border:1px solid var(--line);color:#c3ccda;font-size:12.5px;
+  transition:.13s;text-decoration:none;
+}
+.dbtn:hover{border-color:var(--accent);background:var(--card2);color:#fff}
+.dbtn.dis{opacity:.34;pointer-events:none}
+.dbtn .ico{font-size:15px;width:18px;text-align:center}
+.dsec{font-size:11.5px;color:var(--dim2);text-transform:uppercase;letter-spacing:.6px;margin:18px 0 9px}
+.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.thumbs img.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.imgbar{display:flex;align-items:center;gap:8px;margin:8px 0}
+.imgbar .cnt{font-size:12px;color:var(--dim);min-width:64px;text-align:center}
+.imgbig{width:100%;border-radius:8px;border:1px solid var(--line);display:block;background:#0b0f14;max-height:56vh;object-fit:contain}
+.thumbs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;cursor:pointer;border:1px solid var(--line)}
+.thumbs img:hover{border-color:var(--accent)}
+.srtbox{
+  max-height:260px;overflow-y:auto;background:#0d1015;border:1px solid var(--line);
+  border-radius:8px;padding:12px;font-size:12px;line-height:1.75;color:#a8b3c4;
+  white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;
+}
+.note{font-size:11.5px;color:var(--warn);background:rgba(245,158,11,.09);border:1px solid rgba(245,158,11,.25);
+  padding:9px 12px;border-radius:8px;line-height:1.6;margin-bottom:14px}
+
+/* ---------- batch bar ---------- */
+.batchbar{
+  position:fixed;bottom:20px;left:50%;transform:translate(-50%,140%);display:flex;align-items:center;gap:10px;
+  background:#1b2029;border:1px solid #2f3745;border-radius:12px;padding:10px 14px;z-index:30;
+  box-shadow:0 12px 40px rgba(0,0,0,.6);transition:transform .24s cubic-bezier(.4,0,.2,1);
+}
+.batchbar.on{transform:translate(-50%,0)}
+.batchbar .n{font-size:13px;color:var(--accent2);font-weight:500;padding-right:6px}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--dim2);padding:80px 20px;text-align:center}
+.empty .big{font-size:38px;opacity:.35}
+.empty .tx{font-size:13.5px}
+.empty .sub{font-size:12px;color:#47505f}
+.hint{font-size:12px;color:var(--dim2);padding:6px 20px 0}
+/* 2026-10-24 P0：顶部全局「同步抖音收藏夹」主按钮
+   原来只有 Tab2 收藏夹页里一个小 minibtn，主人报「找不到明显可靠的入口」。
+   现在放 header 里，三个页签都看得见。 */
+.syncmain{
+  padding:7px 16px;border-radius:8px;background:#2563eb;border:1px solid #3b82f6;
+  color:#fff;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;margin-left:10px;
+  transition:.14s;
+}
+.syncmain:hover{background:#3b82f6}
+.syncmain:disabled{opacity:.55;cursor:default}
+.syncmain.run{background:#1e40af;border-color:#2563eb}
+.syncmsg{font-size:12px;color:#8b95a7;max-width:400px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;margin-left:8px}
+
+/* ── B1：指定收藏夹同步（范围选择器）──────────────────────────── */
+.syncmore{
+  padding:7px 10px;border-radius:8px;background:#1c2433;border:1px solid #2d3a4d;
+  color:#9fb0c8;font-size:12px;cursor:pointer;margin-left:4px;line-height:1;
+}
+.syncmore:hover{background:#243044;color:#dbe4f0;border-color:#3b4d66}
+.scopebox{
+  position:fixed;z-index:9000;width:360px;max-height:460px;display:flex;
+  flex-direction:column;background:#141b26;border:1px solid #2f3d52;
+  border-radius:10px;box-shadow:0 12px 36px rgba(0,0,0,.55);overflow:hidden;
+}
+.sb-head{padding:10px 12px;font-size:13px;color:#cfd8e6;font-weight:500;
+  border-bottom:1px solid #232e40;display:flex;justify-content:space-between}
+.sb-x{cursor:pointer;color:#7d8aa0;padding:0 4px;font-size:16px;line-height:1}
+.sb-x:hover{color:#e6ecf5}
+.sb-list{overflow:auto;padding:4px 0;flex:1}
+.sb-list:empty::after{content:'（空）';display:block;padding:14px;color:#6b7788;
+  font-size:12px;text-align:center}
+.sb-row{display:flex;align-items:center;gap:8px;padding:7px 12px;cursor:pointer;
+  font-size:13px;color:#c6d0de}
+.sb-row:hover{background:#1d2837}
+.sb-row input{width:15px;height:15px;accent-color:#2563eb;cursor:pointer;flex:0 0 auto}
+.sb-nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-ct{font-size:11px;color:#6b7788;flex:0 0 auto}
+.sb-foot{padding:9px 12px;border-top:1px solid #232e40;display:flex;
+  align-items:center;justify-content:space-between;gap:10px}
+.sb-foot span{font-size:12px;color:#8b95a7}
+.sb-go{padding:6px 14px;border-radius:7px;background:#2563eb;border:1px solid #3b82f6;
+  color:#fff;font-size:12px;cursor:pointer;transition:.14s}
+.sb-go:hover:not(:disabled){background:#3b82f6}
+.sb-go:disabled{opacity:.45;cursor:default}
+
+/* ══════════ ★2026-10-26 顶栏按钮 · 工具内嵌 · 日志抽屉 ══════════
+   为什么加：主人要求「右上角加一个重启按钮」；同时他判定
+   「返回旧版采集面板 / 历史队列 / 单独处理 点了没用」——
+   真因是 target=_blank 新开标签 + 那些页签功能坏了，看不出反应。
+   内嵌以后点一下就地展开，URL 不变、选择集不丢。 */
+#oldbar .hbtn{
+  padding:4px 11px;border-radius:6px;background:#1d2735;border:1px solid #2f3d52;
+  color:#c9d4e2;font-size:12px;font-weight:500;cursor:pointer;
+  white-space:nowrap;transition:.14s;user-select:none;
+}
+#oldbar .hbtn:hover{background:#26364a;border-color:#3f5a78;color:#fff}
+#oldbar .hbtn:active{transform:translateY(1px)}
+
+/* 遮罩：盖住正文区，顶上留出 #oldbar 的高度 */
+.dyov{
+  position:fixed;left:0;right:0;bottom:0;top:0;z-index:9000;
+  display:flex;flex-direction:column;background:rgba(8,11,16,.94);
+  backdrop-filter:blur(3px);
+}
+.dyov-hd{
+  flex:0 0 auto;display:flex;align-items:center;gap:10px;
+  padding:9px 14px;background:#131a24;border-bottom:1px solid #253144;
+}
+.dyov-hd .t{font-size:14px;font-weight:700;color:#e8eef6}
+.dyov-hd .s{font-size:12px;color:#7c8798}
+.dyov-bd{flex:1 1 auto;min-height:0;display:flex}
+.dyov-frame{
+  flex:1 1 auto;width:100%;height:100%;border:0;background:#fff;
+}
+/* ★报错信息格式：原来是一坨挤成一行、白底黑字的连续文本，
+   缩进与换行全丢。这里用等宽 + 保留空白 + 深色底，让堆栈看得清。 */
+.lg{flex:1 1 auto;display:flex;min-height:0}
+.lg-l{flex:0 0 320px;display:flex;flex-direction:column;border-right:1px solid #253144;min-height:0}
+.lg-r{flex:1 1 auto;display:flex;flex-direction:column;min-width:0;min-height:0}
+.lg-hd{
+  flex:0 0 auto;display:flex;align-items:center;gap:8px;
+  padding:8px 12px;font-size:12px;color:#8b96a5;border-bottom:1px solid #1d2634;
+}
+.lg-list{flex:1 1 auto;min-height:0;overflow:auto;padding:4px}
+.lg-i{
+  display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:6px;
+  cursor:pointer;font-size:12px;color:#c3cddb;
+}
+.lg-i:hover{background:#1a2331}
+.lg-i.on{background:#1e3557;color:#fff}
+.lg-i .n{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-i .s{flex:0 0 auto;color:#6a86b8;font-size:11px;
+  background:#182231;border-radius:4px;padding:1px 5px}
+.lg-i .m{flex:0 0 auto;color:#f0a44a;font-size:11px}
+/* ★旧记录要显眼：不加这个，用户会把早上 5 点的失败当成"刚才又失败了" */
+.lg-i .m.stale{color:#e2564a;font-weight:600}
+.lg-i .z{flex:0 0 auto;color:#6b7788;font-size:11px}
+.lg-body{
+  flex:1 1 auto;min-height:0;margin:0;overflow:auto;padding:12px 14px;
+  font:12px/1.62 "Cascadia Mono",Consolas,"Courier New",monospace;
+  color:#b9c6d6;background:#0b0f15;white-space:pre-wrap;word-break:break-word;
+  tab-size:4;
+}
+.lg-body::-webkit-scrollbar{width:10px;height:10px}
+.lg-body::-webkit-scrollbar-thumb{background:#2a3444;border-radius:5px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><i>抖</i>媒体库 V2</div>
+  <div class="tabs">
+    <button class="tab on" data-pane="lib">我的媒体库 <b id="cLib">0</b></button>
+    <button class="tab" data-pane="fav">未收录（待下载） <b id="cFav">0</b></button>
+    <button class="tab" data-pane="vlm">视频理解待办 <b id="cVlm">0</b></button>
+  </div>
+  <!-- 2026-10-28 主人要求：总数单独放状态栏，收藏夹那个数字改成减法（已收录 + 未收录 = 总数） -->
+  <div id="totalbar" title="抖音收藏夹作品总数，不随下载变化；已收录 + 未收录 = 总数"
+       style="display:flex;align-items:center;gap:6px;font-size:12px;color:#8b95a5;margin-left:14px;padding:4px 10px;border:1px solid #26303d;border-radius:8px;background:#151a22;white-space:nowrap">
+    抖音总收藏 <b id="cAll" style="color:#dfe6f0">—</b>
+    <span style="color:#3a4553">·</span>已收录 <b id="cIn" style="color:#5ad18b">0</b>
+    <span style="color:#3a4553">·</span>未收录 <b id="cOut" style="color:#e2a03f">0</b>
+  </div>
+  <div class="spacer"></div>
+  <div class="search">
+    <span style="color:#5d6675">⌕</span>
+    <input id="q" placeholder="搜索标题 / 作者 / 作品ID">
+  </div>
+  <button class="toggle on" id="tTitle"><span class="sw"></span>显示标题</button>
+  <!-- 2026-10-24 P0：全局同步主按钮（三个页签都可见） -->
+  <button class="syncmain" id="syncMain"
+    title="从抖音抓取最新收藏夹与作品清单。只更新清单，不下载；已下载或已排除的作品不会回到待下载">
+    ⟳ 同步抖音收藏夹
+  </button>
+  <!-- B1：范围选择。点它弹真实收藏夹清单，勾选后只同步选中的 -->
+  <button class="syncmore" id="syncMore" title="只同步指定的收藏夹（不点这个 = 同步全部）">▾</button>
+  <!-- 2026-10-28 主人原话：「最顶上做一个按钮，可以直接跳到那个 9401 界面来，
+       把 9401 融合到这个 9123 的系统里面来，不要单独做一个端口了」。
+       现在进度台由 9123 自己出（/douyin/stt，后端把 _stt进度台.py 当模块用），
+       按钮右上角那个百分比每 15 秒自刷，扫一眼就知道还在不在跑。 -->
+  <a id="sttBtn" href="/douyin/stt" target="_blank"
+     title="单视频 STT（本地 CPU 直转，指定哪条转哪条）：进度 / 队列 / 回填状态。全量重跑那套在页内单独看"
+     style="display:inline-flex;align-items:center;gap:7px;padding:7px 12px;margin-left:6px;
+            border:1px solid #2f4a35;background:#16241a;color:#7ee08c;border-radius:8px;
+            font-size:12.5px;text-decoration:none;white-space:nowrap;font-weight:600">
+    🎙 字幕转写<span id="sttPct" style="color:#9fb3a6;font-weight:400">—</span>
+  </a>
+  <span class="syncmsg" id="syncMainMsg"></span>
+</header>
+<script>
+/* STT 进度徽标：读「真在转」的单视频 STT 引擎(one_stt)，5 秒一问，只读。
+   ★2026-11-12 修：原来读 /stt/state（Qwen 全量重跑 1580 条，被总闸停着 → 恒显「未运行」，
+     而真正在转字幕的 one_stt 没在顶栏体现，主人看到的就是「灯是灰的 / 反映不了状态」）。
+     改为读真引擎 alive/done/total/pct；全量重跑那条仍在 /douyin/stt 页内单独显示，互不干扰。 */
+(function(){
+  var el=document.getElementById('sttPct');
+  if(!el) return;
+  function tick(){
+    fetch('/api/douyin/one_stt/state').then(function(r){return r.json()}).then(function(d){
+      if(!d||d.ok===false){el.textContent='—';return}
+      if(!d.alive){el.textContent='空闲·待转 '+(d.pending||0);el.style.color='#8b95a7';return}
+      el.textContent=(d.pct||0)+'%';el.style.color='#7ee08c';
+      el.title='单视频 STT 识别中 '+(d.done||0)+'/'+(d.total||0)+'（待转 '+(d.pending||0)+'）\n当前：'+((d.cur)||'')+'\n'+((d.engine)||'');
+    }).catch(function(){});
+  }
+  tick();setInterval(tick,5000);
+})();
+</script>
+
+<main>
+  <!-- ★2026-11-04 主人指令：删掉「一键流水状态条」（那句 idle + 长条）。
+       理由：同步/下载的真实状态已经由下面的 #syncLog 实时日志承担，
+       两条并排显示同一件事，纯属重复。渲染函数 _flowBar 保留但已空转
+       （它开头就有 if(!bar) return，元素删掉即自动跳过）。 -->
+
+  <!-- ★2026-11-04 P0：同步实时日志就地显示（原来要点「📜 同步日志」新开标签）
+       数据来自后端 /api/douyin/favsync/state + /log，一行不造假：
+       任务 ID / 状态 / 当前夹 / 夹进度 / 已读 / 新增 / 重复 / 失败 / 当前步骤 / 起止时间 -->
+  <section class="syncLog" id="syncLog">
+    <div class="sl-hd">
+      <span class="sl-t" id="slTitle">📜 同步日志</span>
+      <span class="sl-tabs">
+        <button class="sl-b on" id="slTabSync" title="收藏夹同步日志（只更新时间线清单）">同步</button>
+        <button class="sl-b" id="slTabDl" title="下载实时进度：第几条/共几条、这条下了多少、失败原因">下载</button>
+      </span>
+      <span class="sl-st" id="slState">—</span>
+      <span class="sl-meta" id="slMeta"></span>
+      <span style="flex:1"></span>
+      <button class="sl-b" id="slPause" title="暂停自动刷新；日志不丢，随时继续">⏸ 暂停</button>
+      <button class="sl-b" id="slErr" title="只显示异常行">只看异常</button>
+      <button class="sl-b" id="slOpen" title="在新标签打开整屏日志">↗</button>
+      <button class="sl-b" id="slHide" title="收起 / 展开">▾ 收起</button>
+    </div>
+    <div class="sl-progwrap" style="display:none"><i id="slProg"></i></div>
+    <pre class="sl-body" id="slBody">（还没有同步记录）</pre>
+  </section>
+  <style>
+  .syncLog{margin:0;border-bottom:1px solid #232a36;background:#0d1117}
+  .syncLog.collapsed .sl-body{display:none}
+  .sl-hd{display:flex;align-items:center;gap:10px;padding:6px 12px;font-size:12px;color:#8b95a7;
+         border-bottom:1px solid #1b2230;flex-wrap:wrap}
+  .sl-t{color:#e8edf5;font-weight:600;font-size:12.5px}
+  .sl-st{font-weight:600}
+  .sl-st.run{color:#4ea1ff}.sl-st.ok{color:#38d39f}.sl-st.bad{color:#ff5d5d}.sl-st.idle{color:#5d6675}
+  .sl-meta{color:#8b95a7;font-variant-numeric:tabular-nums}
+  .sl-b{background:#161d28;border:1px solid #263043;color:#9aa6b8;border-radius:6px;
+        padding:3px 9px;font-size:11.5px;cursor:pointer}
+  .sl-b:hover{border-color:#4ea1ff;color:#fff}
+  .sl-b.on{border-color:#4ea1ff;color:#cfe4ff;background:#132033}
+  .sl-body{margin:0;padding:8px 12px;height:196px;overflow:auto;font-size:12px;line-height:1.62;
+           font-family:ui-monospace,Consolas,monospace;color:#c6d0dd;white-space:pre-wrap;
+           word-break:break-all;background:#0a0e14}
+  .sl-body .e{color:#ff7b72}.sl-body .w{color:#e3b341}.sl-body .ok{color:#7ee08c}
+  .sl-body .d{color:#5d6675}
+  .sl-tabs{display:flex;gap:4px}
+  .sl-progwrap{height:3px;background:#131a24}
+  .sl-progwrap i{display:block;height:3px;width:0;background:linear-gradient(90deg,#2f6fd0,#4ea1ff);
+                 transition:width .4s}
+  </style>
+  <script>
+  /* 同步日志面板。只用后端真数据；不自己编状态。 */
+  (function(){
+    var P={paused:false,onlyErr:false,stick:true,timer:null,last:'',opened:false,mode:'sync'};
+    var $=function(id){return document.getElementById(id)};
+    function esc(s){return String(s==null?'':s).replace(/[&<>]/g,function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+    function cls(line){
+      if(/失败|错误|异常|traceback|✗|ERR/i.test(line)) return 'e';
+      if(/警告|未匹配|跳过|partial|WARN/i.test(line)) return 'w';
+      if(/完成|done|✓/i.test(line)) return 'ok';
+      return '';
+    }
+    function render(lines){
+      var body=$('slBody'); if(!body) return;
+      var arr=(lines||[]).filter(function(x){return P.onlyErr?/失败|错误|异常|traceback|✗/i.test(x):true});
+      if(!arr.length){ body.textContent = P.onlyErr?'（本次没有异常行）':'（还没有同步记录）'; return; }
+      body.innerHTML = arr.map(function(x){
+        var c=cls(x); return c?('<span class="'+c+'">'+esc(x)+'</span>'):esc(x);
+      }).join('\n');
+      if(P.stick) body.scrollTop = body.scrollHeight;
+    }
+    function hdr(st){
+      var s=$('slState'); if(!s) return;
+      var v=st.state||'';
+      s.className='sl-st '+(v==='running'?'run':v==='done'?'ok':v==='failed'?'bad':'idle');
+      s.textContent = v==='running'?'运行中':v==='done'?'已完成':v==='failed'?'失败':(v||'空闲');
+      var b=[];
+      if(st.task_id) b.push('任务 '+st.task_id);
+      if(st.scope) b.push(st.scope);
+      if(st.folders_total) b.push('夹 '+((st.folders_done||0))+'/'+st.folders_total);
+      if(st.current) b.push('当前「'+st.current+'」');
+      if(st.current_total) b.push('应抓 '+st.current_total);
+      b.push('已读 '+(st.total||0));
+      b.push('新增 '+(st.added||0));
+      b.push('重复 '+(st.dup||0));
+      b.push('失败 '+(st.fail||0));
+      if(st.started_at) b.push('起 '+st.started_at);
+      if(st.at) b.push('更新 '+st.at);
+      var m=$('slMeta'); if(m) m.textContent=b.join(' · ');
+      if(st.note) document.title='抖音媒体库 · '+(v==='running'?'同步中':'')+'';
+    }
+    function tick(){
+      if(P.paused) return;
+      if(P.mode==='dl'){ tickDl(); return; }
+      fetch('/api/douyin/favsync/state').then(function(r){return r.json()}).then(function(d){
+        hdr((d&&d.state)||{});
+        var run=((d&&d.state)||{}).state==='running';
+        if(run && !P.opened) open();
+      }).catch(function(){});
+      fetch('/api/douyin/favsync/log?tail=400').then(function(r){return r.json()}).then(function(d){
+        var lines=(d&&d.lines)||[];
+        var key=lines.length+':'+(lines[lines.length-1]||'');
+        if(key===P.last) return;      /* 没变化就不重绘，别打断用户拖动滚动条 */
+        P.last=key; render(lines);
+      }).catch(function(){});
+    }
+    /* ★2026-11-04 下载日志：原来面板只读收藏同步，下载的进度从没进过面板。
+       后端 /api/douyin/dl/log 读的是真东西（内存 job 或 流水/挂机磁盘日志），
+       这里只负责显示「第几条/共几条 · 这条到百分之几 · 失败原因」。 */
+    function tickDl(){
+      fetch('/api/douyin/dl/log?tail=400').then(function(r){return r.json()}).then(function(d){
+        hdrDl(d||{});
+        var lines=(d&&d.lines)||[];
+        var key=lines.length+':'+(lines[lines.length-1]||'')+':'+(d&&d.idx)+':'+(d&&d.state);
+        if(key===P.last) return;
+        P.last=key;
+        if(!lines.length){ var b=$('slBody'); if(b) b.textContent='（还没有下载记录）'; }
+        else render(lines);
+        if(d&&d.running && !P.opened) open();
+      }).catch(function(){});
+    }
+    function hdrDl(d){
+      var s=$('slState'); if(!s) return;
+      var v=d.state||'idle';
+      s.className='sl-st '+(v==='running'?'run':v==='failed'?'bad':v==='done'?'ok':'idle');
+      s.textContent = v==='running'?'下载中':v==='failed'?'失败':v==='done'?'已完成':(v||'空闲');
+      var b=[];
+      if(d.label) b.push(String(d.label).replace(/\.log$/,''));
+      if(d.total) b.push('第 '+(d.idx||0)+'/'+d.total+' 条');
+      if(v==='running') b.push('本条 '+(d.pct||0)+'%');
+      if(d.cur) b.push('当前「'+d.cur+'」');
+      b.push('新下 '+(d.added||0));
+      b.push('复用 '+(d.reused||0));
+      b.push('失败 '+(d.fail||0));
+      if(d.started) b.push('起 '+d.started);
+      if(d.elapsed) b.push('耗时 '+Math.round(d.elapsed)+'s');
+      var m=$('slMeta'); if(m) m.textContent=b.join(' · ');
+      var pb=$('slProg'), wrap=pb&&pb.parentNode;
+      if(pb&&wrap){
+        var pct=(v==='running')?(d.pct||0):(v==='done'?100:(v==='failed'?0:0));
+        wrap.style.display = d.total?'block':'none';
+        pb.style.width = Math.max(0,Math.min(100,pct))+'%';
+      }
+    }
+    function open(){
+      var el=$('syncLog'); if(!el) return;
+      el.classList.remove('collapsed'); P.opened=true;
+      var h=$('slHide'); if(h) h.textContent='▾ 收起';
+    }
+    window.__syncLogOpen=open;
+    function boot(){
+      var body=$('slBody');
+      if(body) body.addEventListener('scroll',function(){
+        P.stick = (body.scrollTop+body.clientHeight >= body.scrollHeight-24);
+      });
+      var hp=$('slHide');
+      if(hp) hp.onclick=function(){
+        var el=$('syncLog'); el.classList.toggle('collapsed');
+        P.opened=!el.classList.contains('collapsed');
+        this.textContent=P.opened?'▾ 收起':'▸ 展开';
+      };
+      var pa=$('slPause');
+      if(pa) pa.onclick=function(){
+        P.paused=!P.paused; this.classList.toggle('on',P.paused);
+        this.textContent=P.paused?'▶ 继续':'⏸ 暂停';
+        if(!P.paused) tick();
+      };
+      var er=$('slErr');
+      if(er) er.onclick=function(){ P.onlyErr=!P.onlyErr; this.classList.toggle('on',P.onlyErr);
+        P.last=''; tick(); };
+      var op=$('slOpen');
+      if(op) op.onclick=function(){ window.open('/douyin/synclog','_blank'); };
+      var t1=$('slTabSync'), t2=$('slTabDl');
+      window.__slMode=function(m){
+        P.mode=m; P.last='';
+        if(t1) t1.classList.toggle('on', m==='sync');
+        if(t2) t2.classList.toggle('on', m==='dl');
+        var ti=$('slTitle'); if(ti) ti.textContent = m==='dl'?'⬇ 下载日志':'📜 同步日志';
+        tick();
+      };
+      if(t1) t1.onclick=function(){ window.__slMode('sync'); };
+      if(t2) t2.onclick=function(){ window.__slMode('dl'); };
+      tick();
+      P.timer=setInterval(tick,2000);
+    }
+    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot);
+    else boot();
+  })();
+  </script>
+  <!-- Tab 1 -->
+  <section class="pane on" id="pane-lib">
+    <div class="toolbar">
+      <div class="chips" id="chipsLib"></div>
+      <select id="fType">
+        <option value="">全部类型</option>
+        <option value="video">视频</option>
+        <option value="image">图文</option>
+      </select>
+      <select id="fSrt">
+        <option value="">字幕：不限</option>
+        <option value="1">有字幕</option>
+        <option value="0">无字幕</option>
+      </select>
+      <select id="fVlm">
+        <option value="">理解：不限</option>
+        <option value="1">已理解</option>
+        <option value="0">未理解</option>
+      </select>
+      <select id="fSort">
+        <option value="fav">按收藏时间</option>
+        <option value="at">按下载时间</option>
+        <option value="title">按标题</option>
+        <option value="dur">按时长</option>
+      </select>
+      <span class="count" id="cntLib">—</span>
+    </div>
+    <div class="scroll" id="gridLib"><div class="grid" id="gLib"></div><div id="moreLib"></div></div>
+  </section>
+
+  <!-- Tab 2 -->
+  <section class="pane" id="pane-fav">
+    <div class="favwrap">
+      <div class="favside" id="favList"></div>
+      <div style="flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0">
+        <div class="toolbar">
+          <span id="favTitle" style="font-size:13.5px;color:#c3ccda">收藏夹</span>
+          <button class="minibtn" id="favSync"
+            title="从抖音抓取最新收藏夹与作品清单。只更新清单，不会自动下载；已下载或已排除的作品不会回到待下载">⟳ 同步抖音收藏夹</button>
+          <span id="favSyncMsg" style="font-size:11.5px;color:var(--dim);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+          <select id="favSort"><option value="fav">按收藏时间</option><option value="at">按发布时间</option><option value="title">按标题</option></select>
+          <button class="minibtn" id="favAll">全选本页</button>
+          <button class="minibtn" id="favNone">清空选择</button>
+          <span class="count" id="cntFav">—</span>
+        </div>
+        <div class="scroll" id="gridFav"><div class="grid" id="gFav"></div><div id="moreFav"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 3 -->
+  <section class="pane" id="pane-vlm">
+    <div class="toolbar">
+      <span style="font-size:13px;color:var(--dim)">默认规则：有效语音 &gt; 5 秒且未理解</span>
+      <select id="vlmFilter">
+        <option value="auto">自动待办</option>
+        <option value="manual">手动加入</option>
+        <option value="done">已完成</option>
+        <option value="all">全部</option>
+      </select>
+      <button class="minibtn" id="vlmAll">全选本页</button>
+      <span class="count" id="cntVlm">—</span>
+    </div>
+    <div class="scroll" id="gridVlm"><div class="rows" id="gVlm"></div><div id="moreVlm"></div></div>
+  </section>
+</main>
+
+<div id="mask"></div>
+<aside id="drawer">
+  <div class="dhead">
+    <span style="font-size:13px;color:var(--dim)">资源详情</span>
+    <div class="spacer" style="flex:1"></div>
+    <button class="x" id="dClose">✕</button>
+  </div>
+  <div class="dbody" id="dBody"></div>
+</aside>
+
+<!-- 2026-10-25 新增：居中媒体弹窗（视频自动播放 + 右侧属性同屏） -->
+<div id="mxMask"></div>
+<div id="mx">
+  <div class="mx-m" id="mxMedia"></div>
+  <div class="mx-s" id="mxSide"></div>
+</div>
+
+<div class="batchbar" id="batch">
+  <span class="n" id="batchN">已选 0</span>
+  <button class="minibtn" id="bDl" style="color:#7ee0a8;border-color:rgba(34,197,94,.45)"
+    title="把选中的作品加入下载队列并开始下载（走挂机下载器；开始前会做环境预检，连不上抖音会直接告诉你原因）">⬇ 开始下载</button>
+  <button class="minibtn" id="bPin" title="把选中项置顶（写 priority=1，刷新后仍在，不改下载时间）">↑ 置顶</button>
+  <button class="minibtn" id="bHide" title="隐藏但保留文件（写 hidden=1，随时可取消）">隐藏</button>
+  <button class="minibtn" id="bVlm">加入理解待办</button>
+  <button class="minibtn" id="bMove">移动到分类</button>
+  <button class="minibtn" id="bDel">删除…</button>
+  <button class="minibtn" id="bClear">取消</button>
+</div>
+
+<script>
+  /* V2.1：原型样本数据只在 file:// 直接打开时加载（兜底）。
+     http 下由 9123 提供，走真库，不再拉这个文件（否则 404）。 */
+  if (location.protocol !== 'http:') {
+    document.write('<scr' + 'ipt src="_原型数据.js"><\/scr' + 'ipt>');
+  }
+</script>
+<script>
+/* ================= 基础 ================= */
+const D = window.DATA || {lib:[],pending:[],folders:[]};
+const LIB = D.lib, PEND = D.pending;
+const $ = s => document.querySelector(s);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const __isHttp = location.protocol === 'http:';
+const furl = p => {
+  if (!p) return '';
+  if (/^https?:/i.test(p)) return p;              // V2.1：已经是 http 的原样用
+  // V2.1：页面从 9123 提供时（http://127.0.0.1:9123/v21），浏览器不许读 file://，
+  // 必须走后端代理；用 file:// 直接打开页面时仍走本地路径（同机最快）。
+  if (__isHttp) {
+    const isImg = /\.(jpe?g|png|webp|gif)$/i.test(p);
+    return '/api/douyin/' + (isImg ? 'img' : 'play') + '?p=' + encodeURIComponent(p);
+  }
+  return 'file:///' + encodeURI(String(p).replace(/\\/g, '/'));
+};
+// ★2026-10-26 修「视频黑屏」：原来四处写的是 vurl(it)，
+//   而 it.video 是【文件名】不是路径（例：2026-10-26_第一集：….mp4）。
+//   furl 会拼成 /api/douyin/play?p=<文件名>，可服务端要的是【绝对路径】，
+//   拿到文件名找不到文件 → 浏览器收到 4xx/空响应 → <video> 一片黑。
+//   outlist 其实已经给了两个正确值：play（已编码完整 URL）、video_path（绝对路径）。
+//   优先 play，退路 video_path。
+const vurl = it => {
+  if (!it) return '';
+  // ① 后端给了现成的 URL（outlist 的 play）
+  if (it.play) return it.play;
+  // ② 后端给了绝对路径
+  var p = it.video_path || '';
+  // ③ ★兜底：收藏夹那条数据源（favlist）里 it.video 直接就是绝对路径，
+  //    不是文件名。判据是含路径分隔符。以前没这条 → vurl 返回空 →
+  //    52 张卡全退成占位符，收藏夹里的视频一张都放不出来。
+  if (!p && it.video && /[\\\/]/.test(String(it.video))) p = String(it.video);
+  return p ? furl(p) : '';
+};
+const dirOf = p => p ? p.replace(/\\[^\\]+$/,'') : '';
+const state = {
+  pane:'lib', q:'',
+  /* ★2026-11-02 主人：「首页展示的时候，选那个 AI 的吧，AI 的展示，不要选其他的」
+     默认进页面就只看 AI 分类（ai 是最大的一个夹，3048 条）。
+     ★2026-11-03：主人要求去掉「全部」分类 —— 现在只按分类展示，没有聚合视图。 */
+  lib:{folder:'ai', type:'', srt:'', vlm:'', sort:'fav', n:0},
+  fav:{folder:'', sort:'fav', n:0, sorted:null},
+  vlm:{filter:'auto', n:0},
+  titleOn: localStorage.getItem('dl_title') !== '0',
+  sel: new Set(),
+  manual: new Set(JSON.parse(localStorage.getItem('dl_manual')||'[]')),
+};
+const PAGE = 60;
+
+/* ================= 工具 ================= */
+function tags(it){
+  const t=[];
+  /* ★2026-11-09 主人：「主图左上角那个点做区分，已下载到本地的做成绿色，
+     没有下载到本地的做成红色；灰色是什么意思？」
+     ⇒ 第一个点改成下载状态二选一（绿/红）；灰色明确为「STT 完整字幕」。 */
+  t.push(it.has_local
+    ? '<i class="dot g" title="已下载到本地（媒体产物校验通过）"></i>'
+    : '<i class="dot r" title="未下载到本地（只在抖音收藏夹里）"></i>');
+  if(it.type==='image') t.push('<i class="dot y" title="图文作品"></i>');
+  if(it.has_vlm) t.push('<i class="dot b" title="已完成视频理解"></i>');
+  if(it.has_srt) t.push('<i class="dot s" title="有完整字幕（STT 转写已完成）"></i>');
+  return t.join('');
+}
+function durTxt(it){
+  if(it.type==='image') return (it.img_count||0)+' 图';
+  if(!it.dur) return '';
+  const m=Math.floor(it.dur/60), s=Math.round(it.dur%60);
+  return m+':'+String(s).padStart(2,'0');
+}
+function thumb(it, lazy=true){
+  /* ★ 2026-10-24 改：不再「清空封面」。
+     实测依据：把 17 条 suspect/dirty 的图**整目录挪开再重下**，
+     重下回来的首图 MD5 与旧图**完全相同**（16 条里 15 条如此）——
+     说明这些图本来就属于它们自己，「首图与其他作品同一文件」多半是
+     同一作者/同一模板的公共图，不是张冠李戴。
+     所以：**照常显示封面**，可信度存疑时打一个小角标如实告知，
+     既不拿空白糊弄，也不假装没问题。 */
+  const warn = (it.cover_trust==='suspect' || it.cover_trust==='dirty');
+  const wtext = it.cover_trust==='suspect' ? '首图与其他作品是同一文件（多为同模板公共图，点开可核对）'
+              : '本目录约 '+Math.round((it.cover_shared||0)/Math.max(1,it.img_count||1)*100)+'% 图与其他目录重复';
+  let html;
+  const _vsrc = vurl(it);
+  if(it.covers && it.covers.length)
+    html = '<img loading="lazy" src="'+furl(it.covers[0])+'" alt="">';
+  else if(it.audio_only)
+    /* ★2026-10-26：纯音频 mp4（只有 aac 音轨、没有视频流）——
+       抽不出封面是物理必然（实测 189 个），不是加载失败。
+       用文字占位说清楚，别让主人以为「又没对接好」。 */
+    html = '<div class="ph" title="这条作品只有音频轨，没有画面，所以没有封面可抽">♪ 纯音频</div>';
+  else if(_vsrc)
+    html = '<video preload="none" muted playsinline data-src="'+_vsrc+'"></video>';
+  else
+    /* ★2026-10-26：没有可播放地址（收藏夹里还没下载的条目就是这种）——
+       以前这里仍然渲染 <video data-src="">，浏览器拿到空地址，
+       控制台报错、格子里一片黑，看起来像"视频坏了"。
+       现在退成占位符：有文件名就显示文件名首字，否则显示 ▶。 */
+    html = !it.has_local
+         ? '<div class="txcov"><b>'+esc(String(it.title||it.id||'').slice(0,90))+'</b></div>'
+         : (it.type==='image'
+              ? '<div class="ph">图</div>'
+              : '<div class="ph" title="'+(it.video?'本地还没下载：'+esc(it.video):'没有可播放文件')+'">'
+                + (it.video ? esc(String(it.video).replace(/\.[^.]+$/,'').slice(0,1)) : '▶')
+                + '</div>');
+  if(warn) html += '<i class="cwarn" title="'+esc(wtext)+'">?</i>';
+  return html;
+}
+function card(it){
+  /* data-id  = 前端标识（可能落成文件名，详情/播放用）
+     data-aid = 真实抖音作品 ID（批量操作只用它 —— 后端按 aweme_id 查）
+     两者必须分开：上一版只用一个 id，导致没 aweme_id 的孤儿文件也能被选中，
+     批量请求发到后端会查不到记录。 */
+  const aid = it.aweme_id || '';
+  const sel = (aid && state.sel.has(aid)) ? ' sel' : '';
+  return '<div class="card hasmv'+sel+'" data-id="'+it.id+'" data-aid="'+aid+'" data-type="'+it.type+'" data-kind="lib">'
+    + '<div class="thumb">'+thumb(it)
+    + '<b class="mvdot" data-mv="1" title="转到其他收藏夹（只改归属，不动硬盘文件）">⋯</b>'
+    + '<div class="dots">'+tags(it)+'</div>'
+    + (durTxt(it)?'<span class="dur">'+durTxt(it)+'</span>':'')
+    + '<div class="hl">'+esc(it.title)+'</div>'
+    + '<div class="acts" data-acts="'+it.id+'">'
+    +   '<b data-a="up" title="置顶 / 提高优先级">↑</b>'
+    +   '<b data-a="down" title="清理（先预览，不会直接删）">↓</b>'
+    + '</div>'
+    + (aid
+        ? '<span class="selnone" title="选择（可批量操作）">✓</span>'
+        : '<span class="selnone no" title="这条没有抖音作品 ID（磁盘有文件但台账没记录），不能批量操作">!</span>')
+    + '</div>'
+    + '<div class="cap"><div class="t" title="'+esc(it.title)+'">'+esc(it.title)+'</div>'
+    + '<div class="m"><i>'+esc(it.folder||'—')+'</i><i>·</i><i>'+(it.at||'').slice(0,10)+'</i></div></div>'
+    + '</div>';
+}
+
+/* 视频缩略图懒加载：滚进视口才设 src */
+const io = new IntersectionObserver(es=>{
+  es.forEach(e=>{
+    if(!e.isIntersecting) return;
+    const v=e.target;
+    if(v.dataset.src && !v.src){ v.src=v.dataset.src; v.load && v.load(); }
+    io.unobserve(v);
+  });
+},{root:null,rootMargin:'300px'});
+function observeThumbs(root){
+  root.querySelectorAll('video[data-src]').forEach(v=>io.observe(v));
+}
+
+/* ================= Tab1 媒体库 ================= */
+function libData(){
+  let a = LIB.slice();
+  const s = state.lib;
+  if(s.folder) a = a.filter(x=>x.folder===s.folder);
+  if(s.type) a = a.filter(x=>x.type===s.type);
+  if(s.srt) a = a.filter(x=>String(x.has_srt?1:0)===s.srt);
+  if(s.vlm) a = a.filter(x=>String(x.has_vlm?1:0)===s.vlm);
+  if(state.q){
+    const q = state.q.toLowerCase();
+    a = a.filter(x=>(x.title||'').toLowerCase().includes(q)
+      || (x.author||'').toLowerCase().includes(q) || x.id.includes(q));
+  }
+  /* ★2026-11-03 修：mtime_s 是「MM-DD HH:MM」没有年份，跨年字符串比较会错序
+     （2025-12-31 会排到 2026-01-02 上面）。改为按数值 mtime 降序，字符串只做兜底。 */
+  /* ★2026-11-04 主人：「要加一个项目，就是视频收藏时间。就是和我抖音排序一样的，
+     按我收藏的时间来排序，而不是说我今天看到的视频是我三个月以前收藏的。」
+     ⇒ 新增 'fav'：按 found_at（秒级完整时间）倒序 = 抖音收藏夹页面的顺序。
+       没有秒级值的历史条目退回 mtime 兜底，不让它们塌到底部。 */
+  if(s.sort==='fav') a.sort((x,y)=>((x.fav_ord!=null?x.fav_ord:999999)-(y.fav_ord!=null?y.fav_ord:999999)) || String(y.fav||'').localeCompare(String(x.fav||'')) || ((y.mt||0)-(x.mt||0)));
+  else if(s.sort==='at') a.sort((x,y)=>((y.mt||0)-(x.mt||0)) || String(y.at||'').localeCompare(String(x.at||'')));
+  else if(s.sort==='title') a.sort((x,y)=>(x.title||'').localeCompare(y.title||'','zh'));
+  else a.sort((x,y)=>(y.dur||0)-(x.dur||0));
+  return a;
+}
+function renderLib(reset){
+  const list = libData();
+  const g = $('#gLib');
+  if(reset) state.lib.n = 0;
+  const from = state.lib.n, to = Math.min(from+PAGE, list.length);
+  if(reset) g.innerHTML = '';
+  g.insertAdjacentHTML('beforeend', list.slice(from,to).map(card).join(''));
+  state.lib.n = to;
+  observeThumbs(g);
+  $('#cntLib').textContent = list.length + ' 项' + (to<list.length ? ' · 已显示 '+to : '');
+  $('#moreLib').innerHTML = to<list.length
+    ? '<div style="text-align:center;padding:24px;color:#5d6675;font-size:12.5px">滚动加载更多（'+to+'/'+list.length+'）</div>'
+    : '';
+  if(!list.length) g.innerHTML = '<div class="empty"><div class="big">▦</div><div class="tx">没有符合条件的资源</div><div class="sub">换个筛选条件试试</div></div>';
+}
+function buildChips(){
+  const cnt = {};
+  LIB.forEach(x=>{ if(x.folder) cnt[x.folder]=(cnt[x.folder]||0)+1; });
+  const arr = Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
+  /* ★2026-11-03 主人：「这个【全部】分类就不要了」，进去就按分类展示。
+     ⇒ 不再渲染「全部」chip（那个 4000 是不分分类的聚合数）；folder 为空
+       或指向已消失的分类时，自动落到条目最多的那个分类。 */
+  let cur = state.lib.folder || '';
+  if(!cur || !cnt[cur]) cur = arr.length ? arr[0][0] : '';
+  state.lib.folder = cur;
+  $('#chipsLib').innerHTML = arr.map(([k,v])=>'<button class="chip'+(cur===k?' on':'')+'" data-f="'+esc(k)+'">'+esc(k)+'<span>'+v+'</span></button>').join('');
+}
+
+/* ================= Tab2 收藏夹 ================= */
+function renderFavSide(){
+  /* 2026-10-26：★数字语义改为「还剩多少没下载」
+     主人原话：「如果在收藏夹中已经全部下载完了，它这边应该把数量给降到 0，
+       否则我哪知道你下没下完？现有的数量应该是指的还有多少没有下载完成？
+       这个数据是要变动的，我好决定哪些继续下、哪些不下」
+     ⇒ 主数字 = remain（剩余未下载），下完自动归 0；
+       title 里给全貌（总 / 已下 / 剩）；remain=0 的夹标绿勾。 */
+  const _rem = f => (f.remain != null) ? f.remain
+                   : Math.max(0, (f.count||0) - (f.done||0));
+  /* ★2026-11-03 主人：「这个【全部】分类就不要了」，每次进去都按分类展示。
+     ⇒ 不再渲染「全部收藏夹」聚合行；folder 为空时自动落到第一个夹。 */
+  if(!state.fav.folder && D.folders.length) state.fav.folder = D.folders[0].name;
+  let h = D.folders.map(function(f){
+    const r = _rem(f), d = (f.done||0), t = (f.count||0);
+    const done = (r === 0 && t > 0);
+    return '<div class="favitem '+(state.fav.folder===f.name?'on':'')+'" data-f="'+esc(f.name)+'"'
+      + ' title="总 '+t+' 条 ｜ 已下 '+d+' ｜ ★还剩 '+r+' 条没下'+(done?'（已全部下完）':'')+'">'
+      + '<span class="dot"></span>'+esc(f.name)
+      + '<span class="n"'+(done?' style="color:#3fb950"':'')+'>'+(done ? '✓' : r)+'</span></div>';
+  }).join('');
+  $('#favList').innerHTML = h;
+}
+function favData(){
+  let a = state.fav.folder ? PEND.filter(x=>x.folder===state.fav.folder) : PEND.slice();
+  if(state.q){
+    const q=state.q.toLowerCase();
+    a = a.filter(x=>(x.title||'').toLowerCase().includes(q)||(x.author||'').toLowerCase().includes(q)||x.id.includes(q));
+  }
+  /* ★2026-11-04 新增 'fav' = 按收藏时间（与抖音收藏夹页面同序）。
+     后端 favlist 的 SQL 本来就是 ORDER BY found_at DESC，这里再排一次是给
+     「点下拉切换」用的，同时修掉旧 'at' 只到「日」、同日靠发布时间的粗糙。 */
+  if(state.fav.sort==='fav') a.sort((x,y)=>((x.fav_ord!=null?x.fav_ord:999999)-(y.fav_ord!=null?y.fav_ord:999999)) || String(y.fav||'').localeCompare(String(x.fav||'')) || ((y.pts||0)-(x.pts||0)));
+  else if(state.fav.sort==='at') a.sort((x,y)=>String(y.at||'').localeCompare(String(x.at||'')) || ((y.pts||0)-(x.pts||0)));
+  else a.sort((x,y)=>(x.title||'').localeCompare(y.title||'','zh'));
+  return a;
+}
+/* 2026-10-26：待下载卡片改为「有封面用封面，没封面用标题做文字封面」。
+   原实现整格只有一个「待」字（color:#2c3440，深底上几乎不可见），
+   而 favlist 返回的数据里根本没有 cover 字段 —— 所以整片网格看起来是空的。
+   现在：标题进格子（按长度分三档字号），标题下方仍保留完整标题+收藏夹+日期。 */
+function pendCard(it){
+  const sel = state.sel.has(it.id) ? ' sel' : '';
+  const t = String(it.title||'').trim();
+  let box;
+  if(it.cover){
+    box = '<img loading="lazy" src="'+furl(it.cover)+'" alt="">';
+  }else{
+    const cls = t.length > 60 ? ' xs' : (t.length > 30 ? ' sm' : '');
+    box = '<div class="txcov'+cls+'"><b>'+esc(t || it.id || '')+'</b></div>';
+  }
+  return '<div class="card hasmv'+sel+'" data-id="'+it.id+'" data-aid="'+(it.id||'')+'" data-kind="pend">'
+    +'<div class="thumb">'+box
+    +'<b class="mvdot" data-mv="1" title="转到其他收藏夹（只改归属，不动硬盘文件）">⋯</b>'
+    +'<div class="badges"><span class="bd" style="color:#fca5a5;border-color:rgba(239,68,68,.35)">未下载</span></div>'
+    +'<span class="selnone">✓</span></div>'
+    +'<div class="cap"><div class="t" title="'+esc(it.title)+'">'+esc(it.title||it.id)+'</div>'
+    +'<div class="m"><i>'+esc(it.author||'')+'</i>'+(it.author?'<i>·</i>':'')+'<i>'+esc(it.folder)+'</i><i>·</i><i>'+(it.at||'').slice(0,10)+'</i></div></div>'
+    +'</div>';
+}
+function renderFav(reset){
+  const list = favData();
+  if(reset) state.fav.n = 0;
+  const g = $('#gFav');
+  const from=state.fav.n, to=Math.min(from+PAGE,list.length);
+  if(reset) g.innerHTML='';
+  g.insertAdjacentHTML('beforeend', list.slice(from,to).map(pendCard).join(''));
+  state.fav.n = to;
+  observeThumbs(g);
+  $('#moreFav').innerHTML = to<list.length
+    ? '<div style="text-align:center;padding:24px;color:#5d6675;font-size:12.5px">滚动加载更多（'+to+'/'+list.length+'）</div>' : '';
+  if(!list.length) g.innerHTML='<div class="empty"><div class="big">✓</div><div class="tx">这个收藏夹已经全部下载完了</div></div>';
+  /* 2026-10-26 口径统一：两个数分开写，不再混称「待下载」。
+     · 库内总数 = 后端 SQL GROUP BY 全量（与 V1 完全同源）
+     · 本页列出 = 这次请求真正回来的条数（受 limit 限制）
+     原来只写「待下载」，用的是前端从截断列表里数的，所以与 V1 对不上。 */
+  /* ★2026-10-26 口径改为「还剩多少没下」（主人：数量要降到 0 才知道下没下完） */
+  const _rf = n => {
+    const f = D.folders.find(function(x){ return x.name === n; }) || {};
+    return (f.remain != null) ? f.remain : Math.max(0, (f.count||0) - (f.done||0));
+  };
+  const curRemain = state.fav.folder ? _rf(state.fav.folder)
+    : D.folders.reduce(function(a,b){
+        return a + ((b.remain != null) ? b.remain : Math.max(0,(b.count||0)-(b.done||0)));
+      }, 0);
+  const curTotal = state.fav.folder
+    ? ((D.folders.find(function(f){ return f.name === state.fav.folder; })||{}).count || 0)
+    : D.folders.reduce(function(a,b){ return a + (b.count||0); }, 0);
+  $('#cntFav').textContent = list.length + ' 条可显示' + (to<list.length ? ' · 已显示 '+to : '');
+  $('#favTitle').textContent = (state.fav.folder || '收藏夹')
+    + ' · 总 ' + curTotal + ' 条 · ★还剩 ' + curRemain + ' 条没下';
+}
+
+/* ================= Tab3 理解待办 ================= */
+function vlmData(){
+  const f = state.vlm.filter;
+  if(f==='done') return LIB.filter(x=>x.has_vlm);
+  if(f==='manual') return LIB.filter(x=>state.manual.has(x.id));
+  if(f==='all') return LIB.filter(x=>x.has_srt||x.has_vlm||state.manual.has(x.id));
+  // auto：有效语音 > 5 秒 且 未理解
+  return LIB.filter(x=>x.dur>5 && !x.has_vlm && !state.manual.has(x.id));
+}
+function vlmRow(it){
+  const sel = state.sel.has(it.id)?' sel':'';
+  const reason = it.has_vlm ? '已完成' : (state.manual.has(it.id)?'手动加入':(it.dur>5?'语音 '+Math.round(it.dur)+' 秒':''));
+  return '<div class="row'+sel+'" data-id="'+it.id+'" data-kind="vlm">'
+    +'<div class="mini">'+(it.type==='image'?'图':'▶')+'</div>'
+    +'<div class="main"><div class="tt">'+esc(it.title)+'</div>'
+    +'<div class="meta"><span>'+esc(it.folder||'—')+'</span><span>'+(it.type==='image'?'图文':Math.round(it.dur)+' 秒语音')+'</span><span>'+reason+'</span></div></div>'
+    +'<div class="act">'+(it.has_vlm
+      ? '<button class="minibtn" data-act="viewvlm">查看结果</button>'
+      : '<button class="minibtn pri" data-act="runvlm">开始理解</button>')+'</div>'
+    +'</div>';
+}
+function renderVlm(reset){
+  const list = vlmData();
+  if(reset) state.vlm.n = 0;
+  const g = $('#gVlm');
+  const from=state.vlm.n, to=Math.min(from+80,list.length);
+  if(reset) g.innerHTML='';
+  g.insertAdjacentHTML('beforeend', list.slice(from,to).map(vlmRow).join(''));
+  state.vlm.n = to;
+  $('#cntVlm').textContent = list.length + ' 项' + (to<list.length?' · 已显示 '+to:'');
+  $('#moreVlm').innerHTML = to<list.length?'<div style="text-align:center;padding:24px;color:#5d6675;font-size:12.5px">滚动加载更多</div>':'';
+  if(!list.length) g.innerHTML='<div class="empty"><div class="big">🧠</div><div class="tx">当前筛选下没有待办</div><div class="sub">默认规则：有效语音超过 5 秒且未理解</div></div>';
+}
+
+/* ================= 详情抽屉 ================= */
+let cur = null;
+function openDetail(id, kind){
+  const it = LIB.find(x=>x.id===id) || PEND.find(x=>x.id===id);
+  if(!it) return;
+  cur = {it, kind};
+  /* ★2026-11-09：媒体库现在含「未下载」条目，判据改为 has_local，
+     不能再靠「在不在 LIB 里」—— 那条恒为真，会把没下载的也弹播放器。 */
+  const isLib = !!(it && it.has_local);
+  const d = $('#dBody');
+  let h = '';
+  if(!isLib){
+    h += '<div class="note">这条作品尚未下载到本地。下载后可播放、看字幕、做视频理解。</div>';
+    h += '<div class="dtitle">'+esc(it.title||it.id)+'</div>';
+    h += '<dl class="kv"><dt>作品 ID</dt><dd>'+it.id+'</dd>'
+       + '<dt>收藏夹</dt><dd>'+esc(it.folder)+'</dd>'
+       + '<dt>发布时间</dt><dd>'+esc(it.at||'—')+'</dd>'
+       + '<dt>状态</dt><dd style="color:#fca5a5">未下载</dd></dl>';
+    h += '<div class="dacts">'
+       + '<a class="dbtn" href="'+it.url+'" target="_blank"><span class="ico">📱</span>抖音原作品</a>'
+       + '<button class="dbtn" onclick="__dl(\''+it.id+'\')"><span class="ico">⬇</span>下载这条</button>'
+       + '</div>';
+    d.innerHTML = h; showDrawer(); return;
+  }
+  // 已下载
+  /* ★ 2026-10-25：已下载且有媒体的 → 直接开「居中弹窗」，视频自动播放 + 右侧属性同屏。
+     未下载（上面已 return）/ 无媒体的仍走右侧抽屉 —— 那里有「下载这条」。
+     历史：在此之前点卡片只开右侧窄抽屉，视频只 preload 不播放，主人要求改成点一次就看。 */
+  if(it.video || (it.covers && it.covers.length)){ mxOpen(it); return; }
+
+  if(it.video)
+    h += '<div class="player"><video controls preload="metadata" src="'+vurl(it)+'"></video></div>';
+  else if(it.covers && it.covers.length)
+    h += '<div class="player"><img id="imgBig" src="'+furl(it.covers[0])+'"></div>';
+  else
+    h += '<div class="player"><span class="noimg">本地文件缺失（路径已失效）</span></div>';
+
+  h += '<div class="dtitle">'+esc(it.title)+'</div>';
+  h += '<dl class="kv">'
+     + '<dt>作品 ID</dt><dd>'+it.id+'</dd>'
+     + '<dt>作者</dt><dd>'+esc(it.author||'—')+'</dd>'
+     + '<dt>收藏夹</dt><dd>'+esc(it.folder||'—')+'</dd>'
+     + '<dt>类型</dt><dd>'+(it.type==='image'?'图文 · '+(it.img_count||0)+' 张':'视频 · '+durTxt(it))+'</dd>'
+     + '<dt>下载时间</dt><dd>'+esc(it.at||'—')+'</dd>'
+     + '<dt>状态</dt><dd><span style="color:#6ee7a8">已下载</span>'
+       +(it.has_srt?' <span style="color:#93c5fd">· 有字幕</span>':'<span style="color:#5d6675"> · 无字幕</span>')
+       +(it.has_vlm?' <span style="color:#c4b5fd">· 已理解</span>':'')+'</dd>'
+     + '<dt>文件</dt><dd style="font-size:11.5px;color:#7d8798">'+esc(it.video||(it.covers&&it.covers[0])||'—')+'</dd>'
+     + '</dl>';
+
+  const target = it.video || (it.covers&&it.covers[0]) || '';
+  h += '<div class="dacts">'
+     + (it.video ? '<a class="dbtn" href="'+vurl(it)+'" target="_blank"><span class="ico">▶</span>播放视频</a>'
+                 : '<a class="dbtn" href="'+(it.covers&&it.covers[0]?furl(it.covers[0]):'#')+'" target="_blank"><span class="ico">🖼</span>浏览图文</a>')
+      + '<button class="dbtn'+(it.srt?'':' dis')+'" onclick="'+(it.srt?("__copySrt('"+esc(it.id)+"')"):'')+'"><span class="ico">📝</span>'+(it.srt?'复制字幕路径':'无字幕')+'</button>'
+     + '<a class="dbtn'+(it.has_vlm?'':' dis')+'" href="#" onclick="return false"><span class="ico">🧠</span>'+(it.has_vlm?'理解结果':'未理解')+'</a>'
+     + '<a class="dbtn" href="'+furl(target)+'" target="_blank"><span class="ico">🎯</span>定位文件</a>'
+     + '<a class="dbtn" href="'+(target?furl(dirOf(target)):'#')+'" target="_blank"><span class="ico">📁</span>打开文件夹</a>'
+     + '<a class="dbtn" href="'+it.url+'" target="_blank"><span class="ico">📱</span>抖音原作品</a>'
+     + '</div>';
+
+  if(it.type==='image' && it.covers && it.covers.length){
+    /* V2.1 P1：图文浏览要有上一张/下一张/总数/放大，不能只丢一排缩略图。
+       图文没有 mp4 是正常的 —— 这里不出现"不能播放"，也不算失败。 */
+    const L = it.covers.map(furl);
+    window.__IVL = L;
+    h += '<div class="dsec">图片集（共 '+it.img_count+' 张'
+      + (it.img_count>L.length ? ('，本次加载前 '+L.length+' 张') : '') + '）</div>'
+      + '<div class="imgbar">'
+      + '<button class="minibtn" onclick="__ivGo(__IV.i-1)" title="上一张">‹ 上一张</button>'
+      + '<span class="cnt" id="ivN">1 / '+L.length+'</span>'
+      + '<button class="minibtn" onclick="__ivGo(__IV.i+1)" title="下一张">下一张 ›</button>'
+      + '<a class="minibtn" id="ivOpen" href="'+L[0]+'" target="_blank" title="在新窗口看原图">放大 ↗</a>'
+      + '</div>'
+      + '<img id="imgBig" class="imgbig" src="'+L[0]+'" onclick="__ivGo(__IV.i+1)">'
+      + '<div class="thumbs" style="margin-top:8px">'
+      + L.map(function(u,k){ return '<img src="'+u+'" onclick="__ivGo('+k+')">'; }).join('')
+      + '</div>';
+  } else if(it.type==='image'){
+    h += '<div class="dsec">图片集</div>'
+      + '<div style="font-size:12px;color:#e0b341;line-height:1.7">'
+      + '本地图片目录未找到（共 '+it.img_count+' 张）。'
+      + '<br>图文没有 mp4 属正常，但这套图不在磁盘上 —— 需要重新下载这一条，不会影响其他作品。</div>';
+  }
+  h += '<div class="dsec">说明</div>'
+     + '<div style="font-size:12px;color:#7d8798;line-height:1.7">'
+     + '· 状态标签互相独立：下载成功即算已下载，字幕与理解是可叠加的能力标签。<br>'
+     + '· 字幕按钮在无字幕时置灰，不影响播放。<br>'
+     + '· 已接 9123 真库（1271 条）；播放 / 字幕 / 定位走本地路径，同机直读。</div>';
+  d.innerHTML = h;
+  if(window.__IVL && window.__IVL.length) __ivInit(window.__IVL, 0);
+  showDrawer();
+}
+/* ── 图文浏览：上一张 / 下一张 / 缩略图联动 ──
+   循环到底就回到第一张，不弹任何提示（看图不该被打断）。
+   点大图 = 下一张（触屏上也能翻）。 */
+window.__IV = {list:[], i:0};
+function __ivInit(list, i){
+  window.__IV = {list:list||[], i:i||0};
+  __ivGo(i||0);
+}
+function __ivGo(i){
+  const L = window.__IV.list || []; if(!L.length) return;
+  const n = ((i % L.length) + L.length) % L.length;
+  window.__IV.i = n;
+  const big = document.getElementById('imgBig'); if(big) big.src = L[n];
+  const c = document.getElementById('ivN'); if(c) c.textContent = (n+1)+' / '+L.length;
+  const a = document.getElementById('ivOpen'); if(a) a.href = L[n];
+  document.querySelectorAll('.thumbs img').forEach(function(el,k){
+    el.classList.toggle('on', k===n);
+  });
+}
+window.__ivInit = __ivInit; window.__ivGo = __ivGo;
+function showDrawer(){ $('#mask').classList.add('on'); $('#drawer').classList.add('on'); }
+function closeDrawer(){ $('#mask').classList.remove('on'); $('#drawer').classList.remove('on'); cur=null; }
+
+/* ══════════════ 居中媒体弹窗（2026-10-25 新增）══════════════
+   主人要求：单击视频卡片 → 居中大窗 → 自动开始播放 → 右侧同时显示属性。
+             单击图片 → 同一套弹窗 → 大图 + 图集切换 + 属性。
+   接口实测（本机 9123）：
+     /api/douyin/play?p=<mp4>  → 206 + video/mp4 + Content-Range（支持 Range）
+     /api/douyin/img?p=<jpg>   → 200 + image/jpeg
+   两端 Content-Type 都正确，不需要 Blob 重包装。
+   ★关闭必须真释放：pause + removeAttribute('src') + load + 清空容器。
+   ★静音自动播放是浏览器策略，成功后必须给「怎么开声音」的提示。 */
+let mxCur = null;
+function mxClose(){
+  const mx = $('#mx'), mk = $('#mxMask'), med = $('#mxMedia');
+  if(!mx) return;
+  mx.classList.remove('on'); mk.classList.remove('on');
+  if(med){
+    const v = med.querySelector('video');
+    if(v){ try{ v.pause(); }catch(e){} try{ v.removeAttribute('src'); v.load && v.load(); }catch(e){} }
+    med.innerHTML = '';
+  }
+  const side = $('#mxSide'); if(side) side.innerHTML = '';
+  document.body.style.overflow = '';
+  mxCur = null;
+}
+function mxOpen(it, mode){
+  const mx = $('#mx'), mk = $('#mxMask'), med = $('#mxMedia'), side = $('#mxSide');
+  if(!mx || !it) return;
+  mxCur = it; window.mxCur = it;          /* 内联按钮要用，挂到 window 上更稳 */
+  /* 2026-11-05 改：图文默认走「真图图集」。旧版把合成幻灯片当 video，
+     浏览器里就是一张静帧黑底 + 配乐，主人反馈为「黑屏」。
+     只有显式点「播放（含配乐）」(mode='video') 才回退到合成片。 */
+  /* 2026-11-05 二修：wantImg 必须限定「图文」类型。一修只判 covers.length>0，
+     但 _toLib 给【每条】（含普通视频）都塞了 covers（无 images 时回退 [it.cover]，
+     而 outlist 给普通视频同样返回 cover）→ 普通视频点开也走图集分支：
+     只显示一张封面、<video> 根本不渲染，即主人反馈「只有一张封面图，播放不了」。
+     普通视频必须走 video 分支；只有图文默认出真图，显式点配乐才切合成片。 */
+  const wantImg = (mode !== 'video') && it.type === 'image' && it.covers && it.covers.length > 0;
+  let mediaHTML = '', hint = '';
+  if(!wantImg && (it.video || it.img_video)){
+    const vsrc = it.video ? vurl(it) : furl(it.img_video);
+    /* 2026-10-27：原来是 muted autoplay（永远静音）—— 主人反馈「图文打开没有配乐」。
+       图集是点击打开的，属用户手势，Chrome 允许带声音起播；被拒才降级静音并提示。 */
+    mediaHTML = '<video id="mxVideo" controls autoplay playsinline preload="auto" src="'+vsrc+'"></video>';
+    hint = '<div class="mx-hint" id="mxHint"></div>';
+  } else if(it.covers && it.covers.length){
+    const L = it.covers.map(furl);
+    window.__MXL = L; window.__MXI = 0;
+    mediaHTML = '<img id="mxImg" src="'+L[0]+'" alt="">'
+      + '<div class="mx-nav">'
+      + '<button class="minibtn" onclick="mxImgGo(__MXI-1)">‹ 上一张</button>'
+      + '<span class="n" id="mxN">1 / '+L.length+'</span>'
+      + '<button class="minibtn" onclick="mxImgGo(__MXI+1)">下一张 ›</button>'
+      + '<a class="minibtn" href="'+L[0]+'" id="mxOpen" target="_blank">放大 ↗</a>'
+      + '</div>';
+  } else {
+    window.__MXL = [];
+    mediaHTML = '<div class="mx-noimg">本地文件缺失<br>路径已失效，可在右侧点「完整详情」重新下载这一条</div>';
+  }
+  med.innerHTML = mediaHTML;
+
+  /* 图文默认展示真图；无真图时才回退合成片（保留原行为） */
+  const target = (it.type==='image' && it.covers && it.covers.length)
+                   ? it.covers[0] : (it.video || (it.covers && it.covers[0]) || '');
+  let h = '<div class="mx-hd"><span class="t">作品属性</span><span class="x" onclick="mxClose()">✕</span></div>';
+  if(hint) h += hint;
+  h += '<div class="dtitle">'+esc(it.title||it.id)+'</div>';
+  h += '<dl class="kv">'
+     + '<dt>作品 ID</dt><dd>'+esc(it.id)+'</dd>'
+     + '<dt>作者</dt><dd>'+esc(it.author||'—')+'</dd>'
+     + '<dt>收藏夹</dt><dd>'+esc(it.folder||'—')+'</dd>'
+     + '<dt>类型</dt><dd>'+(it.type==='image' ? ('图文 · '+(it.img_count||0)+' 张') : ('视频 · '+durTxt(it)))+'</dd>'
+     + '<dt>下载时间</dt><dd>'+esc(it.at||'—')+'</dd>'
+     + '<dt>状态</dt><dd><span style="color:#6ee7a8">已下载</span>'
+       +(it.has_srt?' <span style="color:#93c5fd">· 有字幕</span>':'<span style="color:#5d6675"> · 无字幕</span>')
+       +(it.has_vlm?' <span style="color:#c4b5fd">· 已理解</span>':'')+'</dd>'
+     + '<dt>文件</dt><dd style="font-size:11.5px;color:#7d8798">'+esc(target||'—')+'</dd>'
+     + '</dl>';
+  h += '<div class="dacts">'
+     + (it.type==='image' && it.covers && it.covers.length && (it.img_count||it.covers.length)>1
+          ? (wantImg
+              ? (it.img_video ? '<button class="dbtn" onclick="mxOpen(mxCur,\'video\')"><span class="ico">🎬</span>播放（含配乐）</button>' : '')
+              : '<button class="dbtn" onclick="mxOpen(mxCur,\'image\')"><span class="ico">🖼</span>图集（'+(it.img_count||it.covers.length)+' 张）</button>')
+          : '')
+     + '<a class="dbtn" href="'+(target?furl(target):'#')+'" target="_blank"><span class="ico">▶</span>新窗打开</a>'
+      + '<button class="dbtn'+(it.srt?'':' dis')+'" onclick="'+(it.srt?("__copySrt('"+esc(it.id)+"')"):'')+'"><span class="ico">📝</span>'+(it.srt?'复制字幕路径':'无字幕')+'</button>'
+     + '<a class="dbtn" href="'+esc(it.url||'#')+'" target="_blank"><span class="ico">📱</span>抖音原作品</a>'
+     + '<button class="dbtn" onclick="mxClose();openDetail(\''+esc(it.id)+'\',\'lib\')"><span class="ico">☰</span>完整详情</button>'
+     + '</div>';
+  side.innerHTML = h;
+  side.scrollTop = 0;
+
+  mk.classList.add('on'); mx.classList.add('on');
+  document.body.style.overflow = 'hidden';
+
+  if(!wantImg && (it.video || it.img_video)){
+    const v = document.getElementById('mxVideo');
+    const hh = document.getElementById('mxHint');
+    const say = function(t){ if(hh) hh.textContent = t; };
+    if(v){
+      const p = v.play();
+      if(p && p.then){
+        p.then(function(){ say('🔊 自动播放中（含配乐）'); })
+         .catch(function(){
+            v.muted = true;
+            const p2 = v.play();
+            if(p2 && p2.then){
+              p2.then(function(){ say('🔇 浏览器拦了有声自动播放，已静音起播 —— 点播放器喇叭开声音'); })
+                .catch(function(){ say('⚠ 自动播放被拦，请点播放键'); });
+            } else { say('🔇 已静音起播 —— 点喇叭开声音'); }
+         });
+      }
+    }
+  }
+}
+window.__MXI = 0;
+function mxImgGo(i){
+  const L = window.__MXL || []; if(!L.length) return;
+  const n = ((i % L.length) + L.length) % L.length;
+  window.__MXI = n;
+  const big = document.getElementById('mxImg'); if(big) big.src = L[n];
+  const c = document.getElementById('mxN'); if(c) c.textContent = (n+1)+' / '+L.length;
+  const a = document.getElementById('mxOpen'); if(a) a.href = L[n];
+}
+window.mxOpen = mxOpen; window.mxClose = mxClose; window.mxImgGo = mxImgGo;
+
+/* ================= 交互 ================= */
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='pane-'+b.dataset.pane));
+  state.pane = b.dataset.pane;
+  state.sel.clear(); syncBatch();
+  if(state.pane==='lib') renderLib(true);
+  if(state.pane==='fav'){ renderFavSide(); renderFav(true); }
+  if(state.pane==='vlm') renderVlm(true);
+});
+
+$('#tTitle').onclick = function(){
+  state.titleOn = !state.titleOn;
+  this.classList.toggle('on', state.titleOn);
+  document.body.classList.toggle('notitle', !state.titleOn);
+  localStorage.setItem('dl_title', state.titleOn?'1':'0');
+};
+
+$('#q').oninput = e=>{
+  state.q = e.target.value.trim();
+  if(state.pane==='lib') renderLib(true);
+  if(state.pane==='fav') renderFav(true);
+};
+
+$('#chipsLib').onclick = e=>{
+  const b=e.target.closest('.chip'); if(!b) return;
+  $('#chipsLib').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===b));
+  state.lib.folder=b.dataset.f; renderLib(true);
+};
+['fType','fSrt','fVlm','fSort'].forEach(id=>{
+  $('#'+id).onchange = e=>{
+    state.lib[{fType:'type',fSrt:'srt',fVlm:'vlm',fSort:'sort'}[id]] = e.target.value;
+    renderLib(true);
+  };
+});
+/* ── 同步抖音收藏夹 ──
+   真接口：POST /api/douyin/favsync/start（后台线程）
+           GET  /api/douyin/favsync/state（读进度）
+   只更新清单，不自动下载；已下载/已排除的作品不会回到待下载（后端 _favlist 已减排除集）。
+   2026-10-24 改造：
+   ① 抽成 runFavSync(btn, msgEl) —— header 主按钮 + Tab2 小按钮共用一份逻辑
+   ② 进度按后端真字段摊开（夹 progress / 当前夹 / 已扫 / 新增 / 重复），
+      不再只有一句 note —— 原来 6 分半的同步期间用户只看到「同步中…」，像卡死
+   ③ 跑起来时按钮进入 .run 状态，明确区分「正在跑」与「可点」 */
+function _favSyncText(st){
+  const fd = st.folders_done || 0, ft = st.folders_total || 0;
+  const cur = st.current ? ('「' + st.current + '」') : '';
+  const parts = [];
+  if(ft) parts.push(fd + '/' + ft + ' 个收藏夹');
+  if(cur) parts.push('正在扫' + cur);
+  if(st.total) parts.push('已扫 ' + st.total + ' 条');
+  if(st.added) parts.push('新增 ' + st.added);
+  if(st.dup) parts.push('重复 ' + st.dup);
+  return parts.join(' · ') || (st.note || '同步中…');
+}
+function runFavSync(btn, msgEl, ids){
+  if(!btn || btn.disabled) return;
+  const idle = btn.dataset.idle || btn.textContent;
+  btn.dataset.idle = idle;
+  let timer = null;
+  const done = function(txt){
+    clearInterval(timer);
+    btn.disabled = false; btn.classList.remove('run');
+    btn.textContent = idle;
+    if(msgEl) msgEl.textContent = txt;
+  };
+  (async function(){
+    btn.disabled = true; btn.classList.add('run'); btn.textContent = '同步中…';
+    if(msgEl) msgEl.textContent = (ids && ids.length)
+      ? ('正在启动（指定 ' + ids.length + ' 个收藏夹）…') : '正在启动（全部）…';
+    let r;
+    /* B1：ids 为空数组时后端会明确拒绝 —— 这里也不再兜底成全量 */
+    try{ r = await _post('/api/douyin/favsync/start',
+                         (ids && ids.length) ? {folder_ids: ids} : {}); }
+    catch(e){ r = {ok:false, error:String(e)}; }
+    if(!r.ok){ done('✗ 启动失败：' + (r.error || '未知')); return; }
+    if(msgEl) msgEl.textContent = (r.task_id ? ('任务 ' + r.task_id + ' · ') : '')
+                              + (r.note || '已开始（后台运行）');
+    /* 2026-11-04：就地展开红框日志，不再让人自己去找「📜 同步日志」 */
+    if(window.__syncLogOpen) window.__syncLogOpen();
+    /* ★ 只认本次任务的状态：后端 state 文件里第一秒可能还是上一轮的 done，
+       原来直接渲染就会「刚点同步就显示完成 + 旧数字」。有 task_id 就一定对上。 */
+    const wantTid = r.task_id || '';
+    let tick = 0;
+    timer = setInterval(async function(){
+      tick++;
+      let s = null;
+      try{ s = await _get('/api/douyin/favsync/state'); }catch(e){}
+      const st = (s && s.state) || {};
+      if(wantTid && st.task_id !== wantTid) return;   /* 还没轮到本次任务，先不动 */
+      if(st.state === 'running'){
+        if(msgEl) msgEl.textContent = _favSyncText(st);
+      } else if(st.state === 'done'){
+        const bits = [];
+        if(st.scope) bits.push(st.scope);
+        else if(st.folders_total) bits.push(st.folders_total + ' 个收藏夹');
+        if(st.total) bits.push('扫描 ' + st.total + ' 条');
+        bits.push('新增 ' + (st.added != null ? st.added : (st.items || 0)));
+        if(st.dup) bits.push('重复 ' + st.dup);
+        if(st.fail) bits.push('失败 ' + st.fail + ' 个夹');
+        done('✓ 完成：' + bits.join(' · ') + (st.rescan ? '（' + st.rescan + '）' : ''));
+        /* ★2026-11-04 P0 验收 09：同步结束必须把受影响的列表全部重读 ——
+           原来只 loadFavLive()，媒体库(gLib)和顶部统计还停在旧数上，
+           主人看到的「同步完了但列表没变」有一半来自这里。
+           顺序：媒体库(磁盘) → 未收录(清单) → 统计(两者都在里面算)。 */
+        try{
+          await loadLive();
+          await loadFavLive();
+        }catch(e){ console.warn('[同步完成] 刷新列表失败：', e); }
+      } else if(st.state === 'failed'){
+        done('✗ 失败：' + (st.note || '未知'));
+      }
+      if(tick > 400) done('⚠ 超时：后台可能仍在跑，稍后刷新看结果');
+    }, 3000);
+  })();
+}
+/* ★2026-11-13 修「选了收藏夹、点同步还是全部一起跑」：
+   ▾ 里「只同步选中」本来传了 folder_ids，但上面两个主按钮的 onclick
+   写死 runFavSync(this,msg) 不带 ids —— 主人选完夹再点大按钮，选择就丢了。
+   现在点「同步抖音收藏夹」时先读 ▾ 存下的选择（localStorage dy_fav_scope_ids），
+   有就只同步这几个；没有选择才全量。▾ 上同步显示「N」，一眼看得出选没选。 */
+function _favScopeIds(){
+  try{ const a = JSON.parse(localStorage.getItem('dy_fav_scope_ids') || '[]');
+       return Array.isArray(a) ? a.map(String).filter(Boolean) : []; }
+  catch(e){ return []; }
+}
+function _syncMainClick(btn, msgEl){
+  const ids = _favScopeIds();
+  runFavSync(btn, msgEl, ids.length ? ids : null);
+}
+function _refreshSyncMore(){
+  const el = document.getElementById('syncMore');
+  if(!el) return;
+  const n = _favScopeIds().length;
+  el.textContent = n ? ('▾ ' + n) : '▾';
+  el.title = n ? ('已选 ' + n + ' 个收藏夹 —— 点同步只同步它们；点 ▾ 可清空/改选')
+               : '只同步指定的收藏夹（不点这个 = 同步全部）';
+  el.classList.toggle('has-scope', !!n);
+}
+window._refreshSyncMore = _refreshSyncMore;
+_refreshSyncMore();   /* 页面加载即恢复上次选择的可见标记 */
+const __favSyncBtn = document.getElementById('favSync');
+if(__favSyncBtn) __favSyncBtn.onclick = function(){
+  _syncMainClick(this, document.getElementById('favSyncMsg'));
+};
+const __syncMain = document.getElementById('syncMain');
+if(__syncMain) __syncMain.onclick = function(){
+  _syncMainClick(this, document.getElementById('syncMainMsg'));
+};
+
+/* ── B1：指定收藏夹同步（选择器）────────────────────────────────────
+   点「▾」拉真实夹列表（35 个，来自已同步的库），勾选后「只同步选中」。
+   规矩：一个都不勾时按钮是禁用的 —— 绝不让"什么都不选"变成"同步全部"，
+   那是最容易误伤的一类操作。 */
+function _openFavScope(){
+  const old = document.getElementById('scopeBox');
+  if(old){ old.remove(); return; }
+  const box = document.createElement('div');
+  box.id = 'scopeBox';
+  box.className = 'scopebox';
+  box.innerHTML = '<div class="sb-head">选择要同步的收藏夹'
+    + '<span class="sb-x" id="sbClose">×</span></div>'
+    + '<div class="sb-list" id="sbList">加载中…</div>'
+    + '<div class="sb-foot"><span id="sbN">已选 0</span>'
+     + '<button class="sb-clear" id="sbClear" title="清空选择，之后点同步 = 同步全部">清空（回到全部）</button>'
+     + '<button class="sb-go" id="sbGo" disabled>只同步选中</button></div>';
+  document.body.appendChild(box);
+  const rect = document.getElementById('syncMore').getBoundingClientRect();
+  box.style.left = Math.max(8, Math.min(rect.left - 140,
+                            window.innerWidth - 372)) + 'px';
+  box.style.top = (rect.bottom + 6) + 'px';
+  document.getElementById('sbClose').onclick = function(){ box.remove(); };
+  const sel = new Set();
+  /* ★2026-11-04 P0：记住上次选了哪些收藏夹（按 ID 记，不按名字 —— 有重名夹）。
+     · 刷新/重开页面后自动恢复勾选
+     · 收藏夹已经不存在（被删/改名重建）时，自动剔除那个失效 ID，不静默留个幽灵
+     · 恢复出来的选择照常可改；一个都没选时按钮仍然禁用，绝不退化为全量 */
+  const LS = 'dy_fav_scope_ids';
+  function loadSaved(){
+    try{ const a = JSON.parse(localStorage.getItem(LS) || '[]');
+         return Array.isArray(a) ? a.map(String) : []; }catch(e){ return []; }
+  }
+  function saveSaved(){
+    try{ localStorage.setItem(LS, JSON.stringify(Array.from(sel))); }catch(e){}
+  }
+  (async function(){
+    let o = null;
+    try{ o = await _get('/api/douyin/favsync/folders'); }catch(e){}
+    const list = document.getElementById('sbList');
+    if(!o || !o.ok || !(o.folders || []).length){
+      list.textContent = '拿不到收藏夹清单：'
+        + ((o && o.error) || '库里还没有同步过的记录') + '（用「全部」可重建）';
+      return;
+    }
+    list.innerHTML = o.folders.map(function(f){
+      return '<label class="sb-row"><input type="checkbox" value="'
+        + f.id + '"><span class="sb-nm">' + (f.name || '')
+        + '</span><span class="sb-ct">' + f.items + '</span></label>';
+    }).join('');
+    /* 恢复上次选择：只认现存的 ID，失效的丢掉并顺手写回（自我清理） */
+    const valid = new Set(o.folders.map(function(f){ return String(f.id); }));
+    const saved = loadSaved();
+    const kept = saved.filter(function(i){ return valid.has(i); });
+    const dropped = saved.length - kept.length;
+    kept.forEach(function(i){ sel.add(i); });
+    if(dropped > 0) console.warn('[同步范围] 丢弃 ' + dropped + ' 个已不存在的收藏夹 ID');
+    if(saved.length && dropped >= 0) saveSaved();
+    list.querySelectorAll('input[type=checkbox]').forEach(function(cb){
+      if(sel.has(String(cb.value))) cb.checked = true;
+    });
+    const go = document.getElementById('sbGo');
+    const upd = function(){
+      const n = sel.size;
+      document.getElementById('sbN').textContent =
+        '已选 ' + n + (saved.length && kept.length ? '（已恢复上次选择）' : '');
+      go.disabled = n === 0;
+      go.textContent = n ? ('只同步选中的 ' + n + ' 个') : '只同步选中';
+    };
+    list.onchange = function(e){
+      const cb = e.target;
+      if(cb.type !== 'checkbox') return;
+      cb.checked ? sel.add(String(cb.value)) : sel.delete(String(cb.value));
+      saveSaved();
+      if(window._refreshSyncMore) window._refreshSyncMore();
+      upd();
+    };
+    /* ★2026-11-13：清空选择 = 回到「同步全部」，并把主按钮标记刷掉。
+       不然主人清了勾选、localStorage 还留着旧 ID，点同步仍只跑那几个夹。*/
+    const clr = document.getElementById('sbClear');
+    if(clr) clr.onclick = function(){
+      sel.clear();
+      try{ localStorage.removeItem(LS); }catch(e){}
+      list.querySelectorAll('input[type=checkbox]').forEach(function(c){ c.checked = false; });
+      if(window._refreshSyncMore) window._refreshSyncMore();
+      upd();
+    };
+    go.onclick = function(){
+      const ids = Array.from(sel);
+      if(!ids.length) return;               /* 双保险：永不退化为全量 */
+      saveSaved();
+      if(window._refreshSyncMore) window._refreshSyncMore();
+      box.remove();
+      runFavSync(document.getElementById('syncMain'),
+                 document.getElementById('syncMainMsg'), ids);
+    };
+    upd();
+  })();
+}
+const __syncMore = document.getElementById('syncMore');
+if(__syncMore) __syncMore.onclick = _openFavScope;
+
+$('#favList').onclick = e=>{
+  const it=e.target.closest('.favitem'); if(!it) return;
+  state.fav.folder = it.dataset.f;
+  state.sel.clear(); syncBatch();
+  renderFavSide(); renderFav(true);
+};
+$('#favSort').onchange = e=>{ state.fav.sort=e.target.value; renderFav(true); };
+$('#vlmFilter').onchange = e=>{ state.vlm.filter=e.target.value; renderVlm(true); };
+
+// 卡片点击：选择 vs 详情
+function bindGrid(sel, renderFn){
+  $(sel).onclick = e=>{
+    const cardEl = e.target.closest('.card,.row');
+    if(!cardEl) return;
+    const kind = cardEl.dataset.kind || '';
+    /* 媒体库卡片批量只认 aweme_id；行（vlm）的 id 本身就是 aweme_id */
+    const aid = kind === 'lib'
+      ? (cardEl.dataset.aid || '')
+      : (cardEl.dataset.aid || cardEl.dataset.id || '');
+    const hitCheck = !!e.target.closest('.selnone');
+    /* ★2026-11-04：左上角那个「⋯」= 转移到别的收藏夹。
+       必须挡在点击选择/详情之前，否则点它会被当成点卡片打开详情。
+       顺带 e.stopPropagation()：不要让它冒泡到文档级监听去。 */
+    if(e.target.closest('.mvdot')){
+      e.stopPropagation(); e.preventDefault();
+      __moveOne(cardEl); return;
+    }
+    /* ★ 2026-10-24 修：点选择框就是"选择"。
+       之前只有按住 Ctrl 或开了 selMode 才进选择，直接点那个勾会打开详情 ——
+       用户点勾却弹详情，是这一版批量管理"看着有、其实用不了"的根因。 */
+    if(hitCheck || state.selMode || e.ctrlKey || e.metaKey){
+      e.stopPropagation();
+      if(!aid){ __toast('这条没有抖音作品 ID（磁盘有文件、台账没记录），不能批量操作'); return; }
+      state.sel.has(aid) ? state.sel.delete(aid) : state.sel.add(aid);
+      cardEl.classList.toggle('sel', state.sel.has(aid));
+      syncBatch(); return;
+    }
+    const btn = e.target.closest('[data-act]');
+    if(btn){ e.stopPropagation();
+      if(btn.dataset.act==='runvlm') __runVlm(cardEl.dataset.id);
+      if(btn.dataset.act==='viewvlm') __viewVlm(cardEl.dataset.id);
+      return;
+    }
+    openDetail(cardEl.dataset.id, cardEl.dataset.kind);
+  };
+}
+bindGrid('#gLib'); bindGrid('#gFav'); bindGrid('#gVlm');
+
+// 批量栏
+function syncBatch(){
+  const n=state.sel.size;
+  $('#batchN').textContent='已选 '+n;
+  $('#batch').classList.toggle('on', n>0);
+}
+$('#bClear').onclick=()=>{ state.sel.clear(); document.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel')); syncBatch(); };
+$('#bVlm').onclick=()=>{
+  state.sel.forEach(id=>state.manual.add(id));
+  localStorage.setItem('dl_manual',JSON.stringify([...state.manual]));
+  __toast('已加入理解待办 '+state.sel.size+' 条（手动加入不受 5 秒规则限制）');
+  state.sel.clear(); document.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel')); syncBatch();
+  renderVlm(true);
+};
+/* ── 批量：开始下载（2026-10-26 新增）──
+   主人原话：「我进入抖音收藏夹的选项，选了一页，它也没有开始按钮啊。」
+   原来批量栏只有 置顶/隐藏/加入理解待办/移动到分类/删除 —— 一条下载入口都没有。
+   现在接 /api/douyin/flow/start（steps=['download']）：
+   · 后端会先做环境预检（CDP/登录态/磁盘），不通就直接返回原因，不会空跑 N 条
+   · 选中 ids 写进 下载队列.json → 抖音挂机下载.py --ids-file 逐条跑
+   · 已在跑的流会被挡住（同一时间只允许一条） */
+async function __batchDownload(){
+  const ids = [...state.sel];
+  if(!ids.length){ __toast('没有选中任何条目 —— 先点卡片勾选，或用「全选本页」'); return; }
+  if(!confirm('开始下载 '+ids.length+' 条？\n\n会先做环境预检（抖音登录态 / 浏览器通道 / 磁盘）。'
+    +'\n预检不过会直接告诉你原因，不会空跑。')) return;
+  __toast('正在提交下载（'+ids.length+' 条）…');
+  const r = await _post('/api/douyin/flow/start', {ids:ids, steps:['download'], quality:'max'});
+  if(r && r.ok){
+    __toast('✅ 下载已开始：'+ids.length+' 条（可在「处理队列」看进度）');
+    state.sel.clear();
+    document.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel'));
+    syncBatch();
+  }else{
+    const why = (r && (r.error || (r.blocked && r.blocked.map(b=>b.reason).join('；')))) || '未知';
+    alert('❌ 没能开跑：\n\n'+why
+      +'\n\n（预检如实拒绝，一条都没启动。修好上面这条再说。）');
+    __toast('下载未启动：'+why);
+  }
+}
+$('#bDl').onclick=__batchDownload;
+$('#bPin').onclick=__batchPin;
+$('#bHide').onclick=__batchHide;
+$('#bVlm').onclick=__batchVlm;
+$('#bMove').onclick=__batchMove;
+$('#bDel').onclick=__batchDelete;
+$('#favAll').onclick=()=>{
+  const list=favData().slice(0,state.fav.n||PAGE);
+  list.forEach(x=>{ const k=x.aweme_id||x.id; if(k) state.sel.add(k); });
+  document.querySelectorAll('#gFav .card').forEach(c=>c.classList.add('sel'));
+  syncBatch();
+};
+$('#favNone').onclick=()=>$('#bClear').click();
+$('#vlmAll').onclick=()=>{
+  const list=vlmData().slice(0,state.vlm.n||80);
+  list.forEach(x=>{ const k=x.aweme_id||x.id; if(k) state.sel.add(k); });
+  document.querySelectorAll('#gVlm .row').forEach(c=>c.classList.add('sel'));
+  syncBatch();
+};
+
+// 抽屉
+$('#dClose').onclick=closeDrawer;
+$('#mask').onclick=closeDrawer;
+$('#mxMask').onclick=mxClose;
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ mxClose(); closeDrawer(); } });
+
+// 滚动加载
+function onScroll(id, fn){
+  $('#'+id).addEventListener('scroll', function(){
+    if(this.scrollTop + this.clientHeight >= this.scrollHeight - 220) fn();
+  });
+}
+onScroll('gridLib', ()=>{ if(state.pane==='lib' && state.lib.n < libData().length) renderLib(false); });
+onScroll('gridFav', ()=>{ if(state.pane==='fav' && state.fav.n < favData().length) renderFav(false); });
+onScroll('gridVlm', ()=>{ if(state.pane==='vlm' && state.vlm.n < vlmData().length) renderVlm(false); });
+
+/* ================= 启动 ================= */
+(function init(){
+  document.body.classList.toggle('notitle', !state.titleOn);
+  $('#tTitle').classList.toggle('on', state.titleOn);
+  $('#cLib').textContent = LIB.length;
+  $('#cFav').textContent = PEND.length;
+  /* ★ V2.1 对齐：不要在本地算理解待办数。
+     原来这里写 LIB.filter(x=>x.dur>5 && !x.has_vlm) —— 口径与后端 /vlm/list 不同
+     （前端没排除「进行中 st=1」、也没限定 9123 自己的目录），实测前端 198 vs 后端 157。
+     现在一律以后端 counts.todo 为准，见 loadLive 尾部。 */
+  $('#cVlm').textContent = '–';
+  buildChips();
+  renderLib(true);
+  renderFavSide();
+  renderFav(true);
+  renderVlm(true);
+  console.log('[原型] 数据构建于', D.built, '｜媒体库', LIB.length, '｜待下载', PEND.length);
+})();
+
+/* ══════════════ V2.1 真接线（2026-10-24）══════════════
+   这一段的每一个动作都打真接口。前端任何按钮**不许再用 alert 冒充功能**。
+   设计取舍：用 file:// 打开 + CORS 调本机 9123，图片/视频仍走 file://（同机最快）。 */
+const API = 'http://127.0.0.1:9123';
+async function _get(p){
+  try{ const r = await fetch(API+p); return await r.json(); }
+  catch(e){ console.warn('[V2.1] GET '+p, e); return {ok:false, error:String(e)}; }
+}
+async function _post(p,b){
+  try{
+    const r = await fetch(API+p, {method:'POST',
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify(b||{})});
+    return await r.json();
+  }catch(e){ console.warn('[V2.1] POST '+p, e); return {ok:false, error:String(e)}; }
+}
+function __toast(msg){
+  let d = document.getElementById('__toast');
+  if(!d){
+    d = document.createElement('div'); d.id='__toast';
+    d.style.cssText='position:fixed;left:50%;bottom:110px;transform:translateX(-50%);'
+      +'background:#1b2330;border:1px solid #2c3849;color:#e6edf5;padding:10px 18px;'
+      +'border-radius:9px;font-size:13px;z-index:9999;max-width:70vw;box-shadow:0 8px 24px #0008';
+    document.body.appendChild(d);
+  }
+  d.textContent = msg; d.style.display='block';
+  clearTimeout(d._t); d._t = setTimeout(()=>d.style.display='none', 4200);
+}
+/* ★2026-11-09 主人：「灰色图标=有完整字幕，点进去应该把字幕文件的链接地址给我，
+   顺便把链接地址复制到剪贴板，而不是弹一个类似播放器的东西」。
+   ⇒ 不再 target=_blank 打开 /play（后端把 srt 当媒体流发，浏览器弹播放器）；
+     改为：把字幕文件绝对路径显示出来 + 自动写入剪贴板。 */
+async function __copySrt(id){
+  const it = LIB.find(x=>x.id===id) || PEND.find(x=>x.id===id);
+  if(!it || !it.srt){ __toast('这条没有字幕文件'); return; }
+  const p = String(it.srt);
+  let ok = false;
+  try { await navigator.clipboard.writeText(p); ok = true; } catch(e){}
+  if(!ok){
+    try{
+      const ta=document.createElement('textarea'); ta.value=p;
+      ta.style.cssText='position:fixed;left:-9999px'; document.body.appendChild(ta);
+      ta.select(); ok=document.execCommand('copy'); ta.remove();
+    }catch(e){}
+  }
+  __toast((ok?'✅ 字幕路径已复制到剪贴板：\n':'字幕文件路径（自动复制没成功，请手动复制）：\n')+p);
+}
+window.__copySrt = __copySrt;
+/* ══════════ V2.1 P0/P1：旧系统入口 · 悬停操作 · 清理预览 ══════════ */
+(function v21ui(){
+  function boot(){
+    if(document.getElementById('oldbar')) return;
+    /* P0：新版替代旧系统主页面，**不替代旧功能**。
+       旧面板（/douyin）一页里装了 8 个页签，切页只靠 go()，URL 无标记。
+       2026-10-24 已在旧面板补上 ?tab= 深链（白名单 8 个名字），
+       这里逐项给出独立入口 —— 不是只放一个"整页跳转"。
+       每一项都指向旧面板里那一页，点开即落到该页。 */
+    /* ★2026-10-26 主人：「视频库和知识库，不应该出现在这里」
+       为什么：这两项是**旧系统内部的页签**，不是"采集工具"。
+       V2 这一栏的职责是"从哪采、采完放哪"，把知识库/视频库平铺在这里
+       等于把旧面板整页搬过来 —— 反而看不出 V2 和旧版有什么区别。
+       处置：从主栏移出，收进「更多 ▾」，入口不丢、位置不占。 */
+    const TOOLS = [
+      ['① 收藏视频 · 知识采集', 'pipe',  '采集日志 · 下载队列 · 收藏夹清单 · 抖音登录态 · 历史任务'],
+      ['② 视频理解库',          'vlm',   '理解结果 · 批量理解 · 重试失败'],
+      ['⚡ 快速处理',            'quick', '粘贴分享口令批量下载 · 每条独立状态 · 失败可单独重试'],
+      ['📡 博主主页批量',        'blog',  '贴主页地址 → 抓最近 N 条（含置顶）→ 交给快速处理'],
+      ['🎧 单独处理',            'solo',  '单个视频 / 整个文件夹 → 转字幕 + 画面理解'],
+      ['🗂 处理队列 · 历史 · 环境', 'mon', '队列 · 模型体检 · 环境检查'],
+    ];
+    /* 旧系统内部的库页签 —— 保留入口，但不占主栏 */
+    const EXTRA = [
+      ['📚 知识库', 'kb',  '语义检索 · 灌库台账 · collection.db'],
+      ['🎬 视频库', 'lib', '已下载视频 · 字幕 · 定位文件'],
+    ];
+    const bar=document.createElement('div');
+    bar.id='oldbar';
+    /* ★2026-10-26 主人要求：「右上角加一个按钮，用来重启系统」
+       顺带回答他问的「是不是要重启才能刷新」——
+         · 抖音面板路由.py  → 按 mtime 热重载，改完下一次请求就生效
+         · 原型\原型.html   → 每次请求现读磁盘，刷新浏览器即可
+         · 抖音工位服务.py  → ★只有这个必须重启（它是服务本体）
+       所以这个按钮不是"每次改都得按"，是"改了服务本体才按"。 */
+    bar.innerHTML='<span class="ttl" style="color:#5aa9ff;font-weight:700;letter-spacing:.5px">V2 媒体库</span>'
+      + '<span class="ttl">采集工具</span>'
+      + TOOLS.map(function(t){
+          /* ★2026-10-26：从 target=_blank 改成「就地内嵌」。
+             主人原话「返回旧版采集面板没用，历史列队处理也是没用」
+             —— 原先是新开一个标签跳到 /douyin?tab=xxx，
+             既离开当前页面、又容易让人以为"点了没反应"。 */
+          return '<a href="/douyin?tab='+t[1]+'" data-tool="'+t[1]+'" title="'
+            + esc(t[2]) + '">'+esc(t[0])+'</a>';
+        }).join('')
+      + '<span style="width:1px;height:16px;background:#2a3444;margin:0 4px"></span>'
+      + '<a href="/douyin?tab=pipe" data-tool="pipe" '
+      + 'title="完整旧版采集面板（上面 6 项都在这一页里）" '
+      + 'style="color:#7fd88f">⟵ 返回旧版采集面板</a>'
+      /* 旧系统内部的库页签收进这里 —— 点开才出现，不占主栏 */
+      + '<b class="hbtn" id="dy-more" title="旧系统内部的库页签">更多 ▾</b>'
+      + '<span id="dy-extra" style="display:none;align-items:center;gap:6px">'
+      + EXTRA.map(function(t){
+          return '<a href="/douyin?tab='+t[1]+'" data-tool="'+t[1]+'" title="'
+            + esc(t[2]) + '">'+esc(t[0])+'</a>';
+        }).join('')
+      + '</span>'
+      + '<span style="flex:1"></span>'
+      + '<b class="hbtn" id="dy-restart" title="重启 抖音工位服务.py。'
+      + '改路由文件/本页面都不用按它，只有改了服务本体才需要。">⟳ 重启服务</b>'
+      + '<b class="hbtn" id="dy-logs" title="统一日志中心：主服务 / 下载流水 / 自愈 / 脚本，共 49 份">📋 日志</b>'
+      /* ★2026-11-04 主人原话：「最右侧有个小的日志框，看都看不清，把这个日志框挪过来」。
+         做成独立整屏页面 —— 不再挤在侧边小框里，能看到每一步、抓到第几条、失败原因。 */
+      + '<b class="hbtn" id="dy-synclog" title="收藏夹同步实时日志：每一步 / 抓到第几条 / 失败原因（整屏显示，2 秒自动刷新）">📜 同步日志</b>';
+    document.body.insertBefore(bar, document.body.firstChild);
+
+    /* 「更多 ▾」展开/收起 */
+    document.getElementById('dy-more').onclick=function(){
+      const ex=document.getElementById('dy-extra');
+      const on = ex.style.display!=='none';
+      ex.style.display = on ? 'none' : 'inline-flex';
+      this.textContent = on ? '更多 ▾' : '更多 ▴';
+    };
+
+    /* ── 就地内嵌工具页（iframe 遮罩）────────────────────────────
+       为什么这么做：原先是 target=_blank 新开标签，主人判定"没用"。
+       内嵌后点一下就地在当前页面展开，右上角 × 关掉就回来。 */
+    document.addEventListener('click', function(e){
+      const a=e.target.closest && e.target.closest('#oldbar a[data-tool]');
+      if(!a) return;
+      e.preventDefault();
+      const t=a.dataset.tool, href=a.getAttribute('href');
+      openTool(t, href);
+    });
+
+    /* ── 重启服务 ── */
+    document.getElementById('dy-restart').onclick=async function(){
+      if(!confirm('重启后端服务？\n\n约 4 秒后自动回来，页面刷新即可。\n'
+        + '（改路由文件/界面不用重启，只有改了 抖音工位服务.py 才需要）')) return;
+      this.textContent='⟳ 重启中…';
+      try{
+        const r=await (await fetch('/api/douyin/restart',{cache:'no-store'})).json();
+        __toast(r && r.ok ? (r.msg||'已安排重启') : ('重启失败：'+((r&&r.error)||'未知')));
+      }catch(err){ __toast('重启请求已发出（连接被切断是正常的）'); }
+      setTimeout(function(){
+        const b=document.getElementById('dy-restart'); if(b) b.textContent='⟳ 重启服务';
+      }, 6000);
+    };
+
+    /* ── 日志抽屉 ── */
+    document.getElementById('dy-logs').onclick=function(){ openLogs(); };
+    /* ★2026-11-04 同步日志入口：直接跳整屏页 /douyin/synclog（新标签，不打断当前页） */
+    (function(){ var _sl=document.getElementById('dy-synclog');
+      if(_sl) _sl.onclick=function(){ window.open('/douyin/synclog','_blank'); }; })();
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot);
+  else boot();
+
+  /* ══════════ ★2026-10-26 就地内嵌工具页 ══════════
+     主人原话：「返回旧版采集面板没用，历史列队处理也是没用，单独处理也没用」
+     排查结论：V1 的深链代码是对的（tabFromUrl 白名单校验通过），
+       真正的问题是 target="_blank" —— 新开一个标签、人离开了当前页面，
+       而 V1 那些页签当时功能是坏的（下载通道 9222 坐的是 Trae），
+       于是"点了一下，看不出任何变化" → 判定"没用"。
+     改成遮罩内嵌：点一下就地展开，× 关掉就回来，URL 不变、选择集不丢。 */
+  function _mkOverlay(id, titleHtml){
+    let ov=document.getElementById(id);
+    if(ov){ ov.style.display='flex'; return ov; }
+    ov=document.createElement('div');
+    ov.id=id; ov.className='dyov';
+    ov.innerHTML='<div class="dyov-hd">'+titleHtml
+      + '<span style="flex:1"></span>'
+      + '<b class="hbtn" data-close="1">✕ 关闭</b></div>'
+      + '<div class="dyov-bd"></div>';
+    ov.addEventListener('click',function(e){
+      if(e.target.closest('[data-close]') || e.target===ov) ov.style.display='none';
+    });
+    document.body.appendChild(ov);
+    return ov;
+  }
+
+  function openTool(name, href){
+    const NAMES={pipe:'收藏视频 · 知识采集',vlm:'视频理解库',quick:'快速处理',
+      blog:'博主主页批量',kb:'知识库',lib:'视频库',solo:'单独处理',
+      mon:'处理队列 · 历史 · 环境'};
+    const ov=_mkOverlay('dyov-tool','<span class="t">'+esc(NAMES[name]||name)+'</span>'
+      +'<span class="s">旧版采集面板 · '+esc(href)+'</span>');
+    const bd=ov.querySelector('.dyov-bd');
+    let f=bd.querySelector('iframe');
+    if(!f){ f=document.createElement('iframe'); f.className='dyov-frame';
+      bd.appendChild(f); }
+    const url=href + (href.indexOf('?')>=0?'&':'?') + '_emb=1';
+    if(f.dataset.src!==url){ f.dataset.src=url; f.src=url; }
+  }
+
+  /* ══════════ ★2026-10-26 统一日志抽屉 ══════════
+     回答主人「我从哪查日志」：以前真的没地方查 ——
+     抖音面板路由.py:39 的 LOG_DIR 指向旧项目 D:\SimonApp\douyin-downloader，
+     真实日志却写在 重建车间\logs\。第 168 轮已建 /api/douyin/logs 统一接口，
+     这里把界面接上；报错用等宽 + 保留换行显示（原来挤成一行，格式全乱）。 */
+  function openLogs(){
+    const ov=_mkOverlay('dyov-logs','<span class="t">📋 日志中心</span>'
+      +'<span class="s">主服务 / 下载流水 / 服务自愈 / 一次性脚本</span>');
+    const bd=ov.querySelector('.dyov-bd');
+    if(bd.dataset.built==='1') return;
+    bd.dataset.built='1';
+    bd.innerHTML='<div class="lg"><div class="lg-l"><div class="lg-hd">日志清单</div>'
+      +'<div class="lg-list" id="lg-list">读取中…</div></div>'
+      +'<div class="lg-r"><div class="lg-hd"><span id="lg-ttl">选择左侧一份日志</span>'
+      +'<span style="flex:1"></span>'
+      +'<b class="hbtn" id="lg-refresh">⟳ 刷新</b>'
+      +'<b class="hbtn" id="lg-err">只看报错</b></div>'
+      +'<pre class="lg-body" id="lg-body">（未选择）</pre></div></div>';
+
+    /* ★2026-10-26 修：字段读错了。
+       后端 /api/douyin/logs 的真实返回（已实测，别猜）：
+         ?list=1  → {ok, files:[{src,src_name,desc,name,path,mb,mtime,mtime_s,age_min}], count, hint}
+         ?path=.. → {ok, path, name, lines:[<字符串>...], count, tail:<★数字>}
+       原来写的是 r.items 和 r.text||r.tail ——
+         · r.items 不存在 → 列表永远是空的
+         · r.tail 是行数(200) → 正文显示成 "200"，长度 3
+       现在按真实字段读。 */
+    async function list(){
+      const el=bd.querySelector('#lg-list');
+      try{
+        const r=await (await fetch('/api/douyin/logs?list=1',{cache:'no-store'})).json();
+        const arr=(r&&r.files)||[];
+        el.innerHTML = arr.length ? arr.map(function(x){
+          const path=x.path||'';
+          const age=x.age_min;
+          /* 超过 30 分钟标黄并写明"历史"，避免把旧记录当刚才的 */
+          const stale = (age!=null && age>=30);
+          return '<div class="lg-i" data-path="'+esc(path)+'" data-name="'+esc(x.name||'')+'">'
+            +'<span class="n">'+esc(x.name||'')+'</span>'
+            +'<span class="s">'+esc(x.src_name||x.src||'')+'</span>'
+            +'<span class="m'+(stale?' stale':'')+'">'
+              +esc(age!=null?(age<1?'刚刚':(age<60?age+' 分前':Math.floor(age/60)+' 小时前')):'')+'</span>'
+            +'<span class="z">'+(x.mb!=null?esc(x.mb+'MB'):'')+'</span></div>';
+        }).join('') : '<div style="padding:12px;color:#8b96a5">没有日志文件</div>';
+      }catch(err){ el.textContent='读取清单失败：'+err; }
+    }
+
+    async function read(path, errOnly){
+      const body=bd.querySelector('#lg-body');
+      const ttl=bd.querySelector('#lg-ttl');
+      body.textContent='读取中…';
+      try{
+        const u='/api/douyin/logs?path='+encodeURIComponent(path)+'&tail=400';
+        const r=await (await fetch(u,{cache:'no-store'})).json();
+        if(r && r.ok===false){
+          body.textContent='读不了：'+(r.error||'未知原因'); return;
+        }
+        let arr=(r&&r.lines)||[];                 /* ★是数组，不是字符串 */
+        if(errOnly){
+          arr=arr.filter(function(s){
+            return /error|exception|traceback|失败|错误|超时|refused|denied/i.test(s);
+          });
+        }
+        ttl.textContent=(r&&r.name)||path+'  共 '+arr.length+' 行';
+        body.textContent = arr.length ? arr.join('\n')
+          : (errOnly ? '（这份日志里没有报错行）' : '（这份日志是空的）');
+        body.scrollTop=body.scrollHeight;
+      }catch(err){ body.textContent='读取失败：'+err; }
+    }
+
+    bd.querySelector('#lg-refresh').onclick=function(){ list(); };
+    bd.querySelector('#lg-err').onclick=function(){
+      const cur=bd.dataset.cur||''; if(!cur){ __toast('先选一份日志'); return; }
+      read(cur,true);
+    };
+    bd.querySelector('#lg-list').addEventListener('click',function(e){
+      const it=e.target.closest('.lg-i'); if(!it) return;
+      bd.querySelectorAll('.lg-i').forEach(function(x){x.classList.remove('on');});
+      it.classList.add('on');
+      bd.dataset.cur=it.dataset.path;            /* ★用 path 选中，src 可能对应多份 */
+      read(it.dataset.path,false);
+    });
+    list();
+  }
+
+  /* P1：鼠标停在卡片上约 1 秒 → 显示 ↑↓ 操作
+     2026-10-24 修真凶：原来用 mouseover/mouseout 做委托，而 mouseout 是冒泡型事件 ——
+     鼠标从图片挪到**同一张卡内的按钮**上时，也会在 .card 上触发一次 mouseout，
+     于是刚显示出来的操作层被立刻摘掉（实测 opacity 从 1 掉到 0.075，hasOn=false）。
+     修法：看 relatedTarget 是否仍在同一张卡内；在里面就不算离开。 */
+  let ht=null;
+  document.addEventListener('mouseover',function(e){
+    const c=e.target.closest && e.target.closest('.card'); if(!c) return;
+    if(e.relatedTarget && c.contains(e.relatedTarget)) return;   /* 卡内移动，不重排计时 */
+    clearTimeout(ht);
+    ht=setTimeout(function(){
+      const a=c.querySelector('.acts'); if(a) a.classList.add('on');
+    },1000);
+  },true);
+  document.addEventListener('mouseout',function(e){
+    const c=e.target.closest && e.target.closest('.card'); if(!c) return;
+    if(e.relatedTarget && c.contains(e.relatedTarget)) return;   /* ★卡内移动不算离开 */
+    clearTimeout(ht);
+    const a=c.querySelector('.acts'); if(a) a.classList.remove('on');
+  },true);
+
+  /* ↑ 真实置顶（写 media_extra.priority，刷新后仍生效）
+     ↓ 打开清理预览（dry 预演，列影响范围，不直接删） */
+  document.addEventListener('click',async function(e){
+    const b=e.target.closest && e.target.closest('.acts b'); if(!b) return;
+    e.stopPropagation(); e.preventDefault();
+    const card=b.closest('.card'); const id=card&&card.dataset.id; if(!id) return;
+    if(b.dataset.a==='up'){
+      __toast('正在置顶…');
+      const r=await _post('/api/douyin/asset/set',
+        {aweme_id:id, priority:1, sort_order:-(Date.now()/1000)});
+      if(r&&r.ok){
+        const it=LIB.find(function(x){return x.id===id;});
+        if(it) it.pinned=1;
+        __toast('已置顶（刷新后仍在最前）');
+        if(typeof renderLib==='function') renderLib(true);
+      } else __toast('置顶失败：'+((r&&(r.error||r.msg))||'未知'));
+    } else {
+      __toast('正在预演清理…');
+      const r=await _post('/api/douyin/asset/batch',{action:'clean', ids:[id], dry:true});
+      if(!r||!r.ok){ __toast('预览失败：'+((r&&(r.error||r.msg))||'未知')); return; }
+      const n=(r.count!=null?r.count:(r.will_delete||[]).length);
+      __toast('预演：将影响 '+(n||0)+' 项（含视频/图片/字幕/理解产物）。确认后再执行。');
+      console.log('[clean dry]', r);
+    }
+  },true);
+})();
+
+function _toLib(it){
+  const isImg = it.media_type === 'image';
+  return {
+    id: it.aweme_id || it.video || ('x'+Math.random()),
+    aweme_id: it.aweme_id || '',      /* ★ 批量操作只认它；上一版没带这个字段 →
+                                         卡片 data-aid 全空、"置顶/隐藏/删除"发不出去 */
+    title: it.title || it.video || '',
+    folder: it.folder || '',
+    type: isImg ? 'image' : 'video',
+    has_srt: !!it.has_srt, has_vlm: !!it.has_vlm,
+    at: it.mtime_s || '', mt: Number(it.mtime||0), dur: Number(it.dur||0),
+    fav: it.fav_at || '',
+    /* ★2026-11-05 修「图文点开黑屏+声音」：图文条目后端给 video_path 是
+       「图文视频\<aid>.mp4」合成幻灯片（h264 静帧 + aac 配乐），浏览器里
+       表现为黑屏有声。真图在 it.images[]，已通过 covers 传进来。
+       这里把 video 置空 → mxOpen 的 wantImg 命中 → 默认渲染图集翻页，
+       右侧仍保留「播放（含配乐）」按钮可切回合成片。 */
+    video: isImg ? '' : (it.video_path || ''), srt: it.srt_path || '',
+    /* 合成幻灯片单独留着：右侧「播放（含配乐）」按钮切回它 */
+    img_video: isImg ? (it.video_path || '') : '',
+    /* 图文要能上一张/下一张 —— 必须给全部图片，不能只给封面那一张 */
+    covers: (it.images && it.images.length) ? it.images : (it.cover ? [it.cover] : []),
+    img_count: it.image_total || 0,
+    cover_trust: it.cover_trust || '',
+    cover_shared: it.cover_shared || 0,
+    author: '', url: it.url || '',
+    _raw: it,
+  };
+}
+/* ★2026-11-09 主人：「进入我的媒体库，它应该是同步我的收藏夹里面的内容，
+   只不过在主图左上角那个标记上做区分」。
+   ⇒ 主源从 /outlist（磁盘已下载产物，硬截 4000）换成 /favlist（收藏全量台账，
+     已减 media_excluded 排除集）。outlist 降为「补富信息」：真封面 / 图文图集 /
+     播放地址 / 字幕路径 / 理解标记，按 aweme_id 对齐，取不到就退成标题卡。
+   folder 也取 favlist 的 videos.folder_name —— 与 /fav/move 改的是同一张表，
+   所以「转到别的收藏夹」立刻看得见，不再出现「转了还挂在老夹里」。 */
+function _toFavLib(r, d){
+  const aid = String(r.video_id || '');
+  const has = r.has || {};
+  const isImg = (r.media_type === 'image') || !!(d && d.media_type === 'image');
+  const vp = (d && d.video_path) || r.video_path || '';
+  const sp = (d && d.srt_path) || r.srt_path || '';
+  const cover = (d && d.cover) || r.cover || '';
+  const imgs = (d && d.images && d.images.length) ? d.images : (cover ? [cover] : []);
+  const _local = !!(has.mp4 || r.play || vp || (d && (d.video_path || d.play)));
+  return {
+    id: aid, aweme_id: aid,
+    title: r.title || (d && d.title) || aid,
+    folder: r.folder || (d && d.folder) || '',
+    type: isImg ? 'image' : 'video',
+    has_local: _local,
+    has_srt: !!(has.srt || (d && d.has_srt) || sp),
+    has_vlm: !!(has.vd || (d && d.has_vlm)),
+    at: (d && d.mtime_s) || r.found_at || '',
+    mt: Number((d && d.mtime) || 0),
+    dur: Number((d && d.dur) || 0),
+    fav: r.fav_at || r.found_at || '',
+    /* ★2026-11-09：抖音收藏夹页面同序（0=最新）。排序一律用它，
+       fav_at 只是显示用的时间字符串，不再拿它排（会被同步批次压成同一秒）。
+       历史脏序号被后端规整成 -1，这里一并当 999999（排末尾），不许负数抢首屏。 */
+    fav_ord: (Number(r.fav_ord) >= 0 ? Number(r.fav_ord) : 999999),
+    play: r.play || (d && d.play) || '',
+    video: isImg ? '' : vp,
+    srt: sp,
+    img_video: isImg ? vp : '',
+    covers: imgs,
+    img_count: (d && d.image_total) || r.image_total || 0,
+    cover_trust: (d && d.cover_trust) || '',
+    cover_shared: (d && d.cover_shared) || 0,
+    author: r.author || '',
+    url: r.url || ('https://www.douyin.com/video/' + aid),
+    _raw: r, _disk: d || null,
+  };
+}
+/* ── 一键流水状态条（2026-10-24 阶段 A 收尾）───────────────────────────
+   原则：**只显示后端说的**。阻塞原因一律取 st.blocked[].reason（后端
+   _preflight 实测得出的），前端不做任何推测 —— 猜错比不显示更糟。
+   语义分工：
+     blocked  = 环境不满足（CDP/STT/磁盘），一条都没启动 → 可「重新检查环境」
+     paused   = 用户主动暂停，剩余步骤待续
+     cancelled= 用户取消，未完成步骤不再执行（已落盘的成果全部保留）
+     failed   = 跑了但一条没成 / 被熔断中止
+     partial  = 部分完成
+     done     = 全部满足成功条件
+*/
+const FB = {
+  timer: null, busy: false,
+  async paint(){
+    let o;
+    try { o = await _get('/api/douyin/flow/state'); }
+    catch(e){ return; }
+    if(!o || !o.ok) return;
+    const st = o.state || {};
+    const bar = document.getElementById('flowBar');
+    if(!bar) return;
+    const s = st.state || 'never';
+    if(s === 'never'){ bar.className = 'flowbar'; return; }
+
+    const CLS = {blocked:'st-blocked', failed:'st-blocked', running:'st-running',
+                 paused:'st-paused', cancelled:'st-paused', partial:'st-paused',
+                 done:'st-ok'};
+    const LBL = {blocked:'环境预检不通过 · 任务未启动', running:'一键流水执行中',
+                 paused:'已暂停', cancelled:'已取消', failed:'执行失败',
+                 partial:'部分完成', done:'已完成'};
+    bar.className = 'flowbar on ' + (CLS[s] || '');
+    /* ★2026-11-04：#flowBar 整块已按主人要求删除，这里必须判空 ——
+       否则状态一旦不是 never（历史记录里 done/blocked 还在），
+       对 null 取 .textContent 会抛 TypeError，把整段初始化打断，页面变空白。 */
+    const _lbl = document.getElementById('flowLbl');
+    if(_lbl) _lbl.textContent = LBL[s] || s;
+
+    /* 阻塞明细：逐个服务列出来，带后端原始错误文本 */
+    let blk = '';
+    if(s === 'blocked' && (st.blocked || []).length){
+      blk = st.blocked.map(function(b){
+        return ({cdp:'浏览器', stt:'转写服务', disk:'磁盘'}[b.svc] || b.svc)
+               + '：' + (b.reason || '不可用');
+      }).join('；');
+    }
+    let note = st.note || '';
+    if(s === 'paused' && (st.pending_steps||[]).length){
+      note = note || ('剩余 ' + st.pending_steps.length + ' 步未开始');
+    }
+    /* 2026-10-24（真批次实测后）：running/paused 必须显示「第几条 + 已跑多久」。
+       实测那次单条卡死 12 分钟，页面上只写「执行中」，用户根本看不出它在干等 ——
+       这也是「点了暂停没反应」体感的一半。后端已透出 elapsed/current/item_timeout。 */
+    if(s === 'running' || s === 'paused'){
+      const el2 = parseInt(st.elapsed || 0, 10);
+      const fmt = el2 >= 60
+        ? (Math.floor(el2/60) + ' 分 ' + (el2%60) + ' 秒')
+        : (el2 + ' 秒');
+      const cur = st.current ? ('第 ' + st.current + '/' + (st.total||'?') + ' 条') : '';
+      const it = st.item_timeout ? (' · 单条上限 ' + st.item_timeout + ' 秒') : '';
+      const extra = (cur ? cur + ' · ' : '') + '已跑 ' + fmt + it;
+      note = note ? (note + ' ｜ ' + extra) : extra;
+    }
+    const _nt = document.getElementById('flowNote');
+    if(_nt){ _nt.textContent = note; _nt.title = note; }
+    document.getElementById('flowBlocked').textContent = blk ? ('⛔ ' + blk) : '';
+
+    const show = (id, on) => {
+      const el = document.getElementById(id);
+      if(el) el.style.display = on ? '' : 'none';
+    };
+    show('fPause',  s === 'running');
+    show('fCancel', s === 'running' || s === 'paused');
+    show('fResume', (s === 'paused' || s === 'cancelled' || s === 'failed'
+                     || s === 'blocked') && (st.ids_list || []).length > 0);
+    show('fRecheck', s === 'blocked');
+
+    /* 环境明细（preflight）挂到 title，鼠标一停就能看到每项实测值 */
+    if(st.preflight){
+      const p = Object.keys(st.preflight).map(function(k){
+        const c = st.preflight[k] || {};
+        return k + '=' + (c.ok ? '正常' : '不通') + (c.msg ? ('（' + c.msg + '）') : '');
+      }).join('\n');
+      bar.title = p;
+    } else { bar.title = ''; }
+  },
+  start(){
+    if(this.timer) return;
+    this.paint();
+    this.timer = setInterval(() => this.paint(), 3000);
+  },
+  async cmd(what){
+    if(this.busy) return;
+    this.busy = true;
+    try{
+      if(what === 'recheck'){
+        await this.paint();
+        __toast('已重新检查环境');
+        return;
+      }
+      if(what === 'resume'){
+        const r = await _post('/api/douyin/flow/resume', {});
+        if(!r || !r.ok){ __toast('恢复失败：' + ((r && r.error) || '未知')); return; }
+        /* 恢复 = 清掉控制指令 + 用原 ids/未完成步骤立刻再开跑。
+           幂等由后端 act(x) 保证：已做完的步骤 todo=0，不会重下。 */
+        const r2 = await _post('/api/douyin/flow/start',
+                               {ids: r.ids, steps: r.steps});
+        __toast(r2 && r2.ok
+          ? ('已恢复：' + r.ids.length + ' 条 / ' + r.steps.length + ' 步（已完成的会自动跳过）')
+          : ('恢复未开跑：' + ((r2 && r2.error) || '未知')));
+      } else {
+        const r = await _post('/api/douyin/flow/' + what, {});
+        __toast((r && r.ok) ? (r.note || '已发送指令')
+                            : ('指令失败：' + ((r && r.error) || '未知')));
+      }
+      await this.paint();
+    } catch(e){
+      __toast('操作异常：' + e.message);
+    } finally { this.busy = false; }
+  }
+};
+/* ★2026-11-04 修「/douyin/v2 打开一片空白」的真根因：
+   这四行是**顶层语句**，绑的 fPause/fCancel/fResume/fRecheck 原本长在被删掉的
+   #flowBar 里。元素没了 → getElementById 返回 null → 对 null 设 onclick
+   抛 TypeError，**整个 script 块从这里中断**，后面的 loadLive/loadFavLive/
+   启动加载一个都没执行，页面只剩空壳（实测 window.__ERRS 抓到
+   "Cannot set properties of null (setting 'onclick') @v2:2115"）。
+   处置：逐个判空，元素在就绑、不在就跳过 —— 删 UI 不许再连累数据加载。 */
+function _bindFlowBtns(){
+  const pairs = [['fPause','pause'], ['fCancel','cancel'],
+                 ['fResume','resume'], ['fRecheck','recheck']];
+  pairs.forEach(function(p){
+    const el = document.getElementById(p[0]);
+    if(el) el.onclick = () => FB.cmd(p[1]);
+  });
+}
+_bindFlowBtns();
+setTimeout(() => { try{ FB.start(); }catch(e){} }, 900);
+
+async function loadLive(){
+  const g = $('#gLib');
+  /* 2026-10-24：原来失败只弹一个 2 秒的 toast，列表仍显示「没有符合条件的资源」——
+     主人看到的就是「内容全没了」。现在失败必须留在页面上，并给重试按钮。 */
+  const fail = (msg) => {
+    if(g) g.innerHTML = '<div class="empty"><div class="big">⚠</div>'
+      + '<div class="tx">媒体库没取到数据</div>'
+      + '<div class="sub">' + esc(msg) + '<br><br>'
+      + '<button class="btn" onclick="loadLive().then(function(o){if(o)__toast(\'已恢复\')})">重试</button>'
+      + '　<span style="color:#7d8896">（数据在库里，只是这一次请求没回来）</span></div></div>';
+  };
+  /* ★2026-11-09 主人：「我的媒体库应该是同步到抖音的全部数据，应该是 5781
+     而不是整整 4000」。改主源：favlist（收藏全量台账，已减排除集）为准，
+     outlist（磁盘已下载产物）只用来补封面/图文/播放地址等富信息。 */
+  let fav = null, disk = null;
+  try {
+    const rr = await Promise.all([
+      _get('/api/douyin/favlist?limit=8000&hide_done=0'),
+      _get('/api/douyin/outlist'),
+    ]);
+    fav = rr[0]; disk = rr[1];
+  } catch(e){ fail('请求异常：' + e.message); return false; }
+  if(!fav || !fav.ok){ fail('收藏清单接口返回：' + ((fav && fav.error) || '未知错误')); return false; }
+  /* outlist 失败不致命 —— 富信息取不到就退成标题卡，全量清单照样在 */
+  const dmap = {};
+  ((disk && disk.items) || []).forEach(function(d){
+    const k = String(d.aweme_id || d.video_id || ''); if(k) dmap[k] = d;
+  });
+  const rows = (fav.items||[]).map(function(r){ return _toFavLib(r, dmap[String(r.video_id||'')] || null); });
+  console.log('[loadLive] 收藏全量', (fav.items||[]).length,
+              '｜磁盘富信息', Object.keys(dmap).length, '｜媒体库总计', rows.length);
+  window.__FAV = fav;                    /* 供 loadFavLive 复用同一份清单，省一次 4 秒请求 */
+  LIB.length = 0; LIB.push.apply(LIB, rows);
+  $('#cLib').textContent = rows.length;
+  buildChips(); renderLib(true); renderVlm(true);
+  /* 理解待办数只认后端 —— 同一个口径才可能对齐（原来前端自己算，198 vs 157 对不上） */
+  _get('/api/douyin/vlm/list?filter=todo&limit=1').then(function(v){
+    if(v && v.ok && v.counts){
+      $('#cVlm').textContent = v.counts.todo;
+      state.vlmTodo = v.counts.todo;
+    }
+  }).catch(function(){});
+  console.log('[V2.2] 媒体库=收藏全量', rows.length, '｜理解待办（后端口径）', $('#cVlm').textContent);
+  return true;
+}
+/* 2026-10-28 主人口径：「未收录（待下载）」这一页只留还没进本地媒体库的。
+   判据 = 媒体库 /outlist（磁盘真实产物）里的 aweme_id 集合。
+   ★ 不能用 favlist 的 has.mp4（download_status 是台账，会滞后）；
+   ★ 也不能用 hide_done（它要求「下载完成 + 转写完成」才隐藏）——
+     那样「下了视频但没做 STT」的会留在「未下载」列表里，可它本地有 mp4，
+     点开还能播放 —— 主人看到的「未下载居然能打开」就是这批。 */
+function _localSet(){
+  var s = new Set();
+  LIB.forEach(function(x){ var k = x.aweme_id || x.id; if(k) s.add(String(k)); });
+  return s;
+}
+async function loadFavLive(){
+  /* ★2026-11-09：媒体库(LIB)已是「收藏全量」，未收录页直接以它为准做减法，
+     判据与卡片左上角红/绿点完全同源（同一个 has_local），不再另请一次
+     favlist（省约 4 秒），也不会出现「媒体库标绿、未收录里还留着」的错位。
+     排除集后端 _favlist 已减 → 被删过的条目根本不进 LIB/PEND —— 主人说的
+     「我在媒体库里删掉的，未收录这边就不应该再下载」由此闭环。 */
+  const rows = LIB.map(function(x){
+    return {id:x.id, title:x.title, folder:x.folder, author:x.author||'',
+            at:x.at||'', fav:x.fav||x.at||'', fav_ord:(x.fav_ord!=null?x.fav_ord:999999),
+            pts:Number((x._raw&&x._raw.publish_ts)||0),
+            type:x.type, url:x.url||'', has_local:!!x.has_local, _raw:x._raw};
+  });
+  const _isLocal = function(r){ return !!r.has_local; };
+  const _inCnt = rows.filter(_isLocal).length;
+  const _outRows = rows.filter(function(r){ return !_isLocal(r); });
+  PEND.length = 0; PEND.push.apply(PEND, _outRows);
+  if($('#cAll')) $('#cAll').textContent = rows.length;
+  if($('#cIn'))  $('#cIn').textContent  = _inCnt;
+  if($('#cOut')) $('#cOut').textContent = _outRows.length;
+  const o = window.__FAV || {folders:[]};
+  /* ★ 2026-10-26 修（根因）：原来 pending 是「从被 limit=3000 截断的 rows 里
+     filter 数的」——夹大了必然偏小、夹小了直接 0。这就是「V2 匹配不到、V1 能匹配」的
+     全部原因：两版都调同一个 /api/douyin/favlist，V1 显示后端 SQL GROUP BY 的 count
+     （全量），V2 显示前端从截断列表里数的 pending（分片）。
+     现在一律用后端 count，与 V1 同源；inPage 只作「本页列了几条」的辅助。 */
+  D.folders = (o.folders || []).map(function(f){
+    /* ★2026-10-26 修（根因）：后端 _folders_with_remain() 返回的是
+         {name, count, done, remain, pct}
+       而这里原来只 map 了 name / count / got / inPage 四个 ——
+       ★remain 和 done 被整个丢掉，且 got 后端根本没这个键（恒 0）。
+       后果：buildChips 的 _rem(f) 拿不到 remain，退化成 count - 0 = count，
+       所以主人看到的是「全部收藏夹 5460 / ai 3048 / 网络运营技术 379」——
+       ★全是总数，下完也不会归 0，正是主人说「我哪知道你下没下完」的那个问题。
+       现在把后端给的三个进度字段原样透传。 */
+    var _done = (f.done != null ? f.done : (f.got != null ? f.got : 0));
+    return {name: f.name, id: f.id || f.name,
+            count: (f.count != null ? f.count : (f.n || 0)),
+            done: _done,
+            remain: (f.remain != null ? f.remain : Math.max(0, (f.count || 0) - _done)),
+            pct: (f.pct != null ? f.pct : 0),
+            got: _done,
+            inPage: rows.filter(function(r){ return r.folder === f.name; }).length};
+  });
+  /* 2026-10-28：每个收藏夹后面的数字也改成「未收录」口径 —— 下完就减，不再永远显示全量 */
+  (function(){
+    var per = {};
+    _outRows.forEach(function(r){ per[r.folder] = (per[r.folder] || 0) + 1; });
+    D.folders.forEach(function(f){
+      f.remain = per[f.name] || 0;
+      f.done = Math.max(0, (f.count || 0) - f.remain);
+      f.pct = f.count ? Math.round(f.done * 100 / f.count) : 0;
+    });
+  })();
+  /* 2026-10-26：徽章也改用库内全量（与 V1、与左侧夹条目同一口径），
+     不再拿 rows.length（受 limit=3000 截断）。 */
+  /* 2026-10-28：徽章 = 未收录数（会随下载递减），不再是全量 5460 */
+  $('#cFav').textContent = _outRows.length;
+  const _libTotal = D.folders.reduce(function(a,b){ return a + (b.count||0); }, 0);
+  renderFavSide(); renderFav(true);
+  console.log('[V2.2] 收藏夹：库内合计', _libTotal, '｜夹', D.folders.length,
+              '｜本次请求回来', rows.length);
+  return true;
+}
+/* ── 单条：下载 ── */
+async function __dl(id){
+  if(!id) return;
+  __toast('正在提交下载…');
+  const r = await _post('/api/douyin/download', {url:'https://www.douyin.com/video/'+id, id:id});
+  __toast(r.ok ? ('已提交下载：'+(r.msg||'排队中')) : ('下载失败：'+(r.error||'未知')));
+}
+/* ── 单条：跑理解 ── */
+async function __runVlm(id){
+  if(!id) return;
+  __toast('正在启动视觉理解…');
+  const r = await _post('/api/douyin/vlm/start', {ids:[id]});
+  __toast(r.ok ? ('理解任务已启动：'+(r.msg||'已排队')) : ('启动失败：'+(r.error||'未知')));
+}
+/* ── 单条：看理解结果 ── */
+async function __viewVlm(id){
+  if(!id) return;
+  const r = await _get('/api/douyin/vlm/result?vid='+encodeURIComponent(id));
+  if(!r.ok){ __toast('没有理解结果：'+(r.error||'')); return; }
+  const t = r.text || r.content || JSON.stringify(r).slice(0,4000);
+  const w = window.open('', '_blank');
+  w.document.write('<meta charset="utf-8"><title>理解结果 '+id+'</title>'
+    +'<pre style="white-space:pre-wrap;font:14px/1.7 system-ui;padding:22px;max-width:900px;margin:auto">'
+    + (t+'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])) +'</pre>');
+}
+/* ── 批量：置顶 ── */
+async function __batchPin(){
+  const ids = [...state.sel]; if(!ids.length) return;
+  const r = await _post('/api/douyin/asset/batch', {action:'pin', ids:ids});
+  __toast('已置顶 '+r.succeeded+' 条'+(r.failed?(' / 失败 '+r.failed):''));
+  state.sel.clear(); document.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel'));
+  syncBatch(); await loadLive();
+}
+/* ── 批量：隐藏（文件保留，与"删除"是两件事）── */
+async function __batchHide(){
+  const ids = [...state.sel]; if(!ids.length) return;
+  if(!confirm('隐藏这 '+ids.length+' 条？\n\n文件保留不删，列表里不显示，随时可恢复。')) return;
+  const r = await _post('/api/douyin/asset/batch', {action:'hide', ids:ids});
+  __toast('已隐藏 '+r.succeeded+' 条');
+  state.sel.clear(); document.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel'));
+  syncBatch(); await loadLive();
+}
+/* ── 批量：加入理解待办（V2.1 由假改真）── */
+/* 原来这个按钮压根没有 onclick —— 点了没反应，上一版我误报成"本地打标"。
+   现在接 POST /vlm/manual，写 vlm_manual 表，刷新后仍在。
+   手动加入的绕过 5 秒有效语音规则与目录范围（纯视觉/舞蹈也能手动排进来）。 */
+async function __batchVlm(){
+  const ids = [...state.sel]; if(!ids.length) return;
+  const r = await _post('/api/douyin/vlm/manual', {action:'add', ids:ids});
+  __toast(r.ok
+    ? ('已加入理解待办 '+r.added+' 条（手动加入不受 5 秒规则限制，刷新仍在）')
+    : ('加入失败：'+(r.error||'未知')));
+  if(r.ok){
+    state.sel.clear(); document.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel'));
+    syncBatch();
+    _get('/api/douyin/vlm/list?filter=todo&limit=1').then(function(v){
+      if(v && v.ok && v.counts) $('#cVlm').textContent = v.counts.todo;
+    }).catch(function(){});
+  }
+}
+/* ── 单张卡片：转移到另一个收藏夹（2026-11-04 主人要求）──
+   入口 = 卡片左上角那个「⋯」。用户原话：「明明网络运营技术的内容，
+   我把它收藏到了明星同款，这时候就要有个标签能给它转移文件夹。」
+   后端 /api/douyin/fav/move 一次改三处归属（台账 videos / 收藏夹索引
+   favorite_page_items / 资产表 media_folder），硬盘文件不动 ——
+   产物是平铺目录，不按夹分子目录，所以不存在「挪文件挪散字幕」。
+   ★ 成功后必须重载收藏夹清单：否则卡片还挂在老夹下 —— 那正是主人说的
+     「不光是底层，表现也要能转」。 */
+async function __moveOne(cardEl){
+  const aid = cardEl.dataset.aid || cardEl.dataset.id || '';
+  if(!aid){ __toast('这条没有作品 ID，无法转移'); return; }
+  const mEl = cardEl.querySelector('.cap .m');
+  const curName = mEl ? (mEl.querySelector('i') || {}).textContent || '' : '';
+  const fs = (D.folders || []).filter(f=>f.name && f.name!==curName);
+  const names = fs.map(f=>f.name).sort(function(a,b){ return a.localeCompare(b,'zh'); });
+  const old = document.getElementById('mvOneBox'); if(old) old.remove();
+  const box = document.createElement('div');
+  box.id = 'mvOneBox';
+  box.style.cssText = 'position:fixed;z-index:10000;left:50%;top:22%;transform:translateX(-50%);'
+    + 'background:#fff;border:1px solid #d8d8e0;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.28);'
+    + 'padding:16px 18px;min-width:360px;max-width:min(92vw,520px);font-size:13px;color:#222';
+  box.innerHTML =
+      '<div style="font-weight:600;margin-bottom:6px">转到哪个收藏夹？</div>'
+    + '<div style="color:#777;margin-bottom:10px;font-size:12px;line-height:1.5">'
+    +   '当前：'+esc(curName||'（未分类）')+'<br>'
+    +   '只改归属（列表里立刻换夹、夹的“还剩多少”同步变），硬盘文件不动。'
+    + '</div>'
+    + '<select id="mvOneSel" style="width:100%;padding:7px;border:1px solid #ccc;border-radius:7px;margin-bottom:8px">'
+    +   '<option value="">— 选已有收藏夹（'+names.length+' 个）—</option>'
+    +   fs.slice().sort(function(a,b){ return a.name.localeCompare(b.name,'zh'); }).map(function(f){
+          return '<option value="'+esc(f.name)+'">'+esc(f.name)
+            +'（共 '+(f.count||0)+' · 还剩 '+(f.remain!=null?f.remain:0)+'）</option>';
+        }).join('')
+    + '</select>'
+    + '<input id="mvOneNew" placeholder="或输入新收藏夹名（留空则用上面选的）" style="width:100%;padding:7px;border:1px solid #ccc;border-radius:7px;box-sizing:border-box">'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">'
+    +   '<button id="mvOneNo" style="padding:6px 14px;border:1px solid #ccc;background:#f5f5f8;border-radius:7px;cursor:pointer">取消</button>'
+    +   '<button id="mvOneOk" style="padding:6px 14px;border:0;background:#7C3AED;color:#fff;border-radius:7px;cursor:pointer">确定转移</button>'
+    + '</div>';
+  document.body.appendChild(box);
+  const close = function(){ box.remove(); };
+  document.getElementById('mvOneNo').onclick = close;
+  document.getElementById('mvOneBox').onclick = function(e){ e.stopPropagation(); };
+  document.getElementById('mvOneOk').onclick = async function(){
+    const nv = (document.getElementById('mvOneNew').value || '').trim();
+    const name = nv || document.getElementById('mvOneSel').value;
+    if(!name){ __toast('请先选一个收藏夹，或输入新名字'); return; }
+    if(name === curName){ close(); __toast('已经在这个收藏夹里了'); return; }
+    close();
+    const r = await _post('/api/douyin/fav/move', {ids:[aid], to:{name:name}});
+    if(!r || !r.ok){ __toast('转移失败：'+((r&&r.error)||'未知')); return; }
+    __toast('已转到「'+name+'」（台账 '+r.ledger_updated+' 条 · 收藏夹索引 '+r.kb_updated+' 条）');
+    state.sel.delete(aid); cardEl.classList.remove('sel'); syncBatch();
+    /* ★2026-11-09：loadLive 会重取收藏清单并重设 window.__FAV，
+       必须先跑它，loadFavLive 才拿得到新归属 —— 顺序反了就是「转了没效果」。 */
+    await loadLive(); await loadFavLive();
+  };
+}
+/* ── 批量：移动分类（V2.1 从 prompt 改成下拉选择）── */
+async function __batchMove(){
+  const ids = [...state.sel]; if(!ids.length) return;
+  const names = [...new Set((D.folders||[]).map(f=>f.name).filter(Boolean))].sort();
+  const old = document.getElementById('mvBox'); if(old) old.remove();
+  const box = document.createElement('div');
+  box.id = 'mvBox';
+  box.style.cssText = 'position:fixed;z-index:9999;left:50%;top:26%;transform:translateX(-50%);'
+    + 'background:#fff;border:1px solid #d8d8e0;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.22);'
+    + 'padding:16px 18px;min-width:340px;font-size:13px';
+  box.innerHTML =
+      '<div style="font-weight:600;margin-bottom:10px">把这 '+ids.length+' 条移到哪个本地分类？</div>'
+    + '<div style="color:#888;margin-bottom:8px;font-size:12px">只改归属，不动硬盘文件。原有分类：'+names.length+' 个</div>'
+    + '<select id="mvSel" style="width:100%;padding:7px;border:1px solid #ccc;border-radius:7px;margin-bottom:8px">'
+    +   '<option value="">— 选已有分类（'+names.length+' 个）—</option>'
+    +   names.map(function(n){ return '<option>'+n.replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];})+'</option>'; }).join('')
+    + '</select>'
+    + '<input id="mvNew" placeholder="或输入新分类名（留空则用上面选的）" style="width:100%;padding:7px;border:1px solid #ccc;border-radius:7px;box-sizing:border-box">'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">'
+    +   '<button id="mvNo" style="padding:6px 14px;border:1px solid #ccc;background:#f5f5f8;border-radius:7px;cursor:pointer">取消</button>'
+    +   '<button id="mvOk" style="padding:6px 14px;border:0;background:#7C3AED;color:#fff;border-radius:7px;cursor:pointer">确定移动</button>'
+    + '</div>';
+  document.body.appendChild(box);
+  document.getElementById('mvNo').onclick = function(){ box.remove(); };
+  document.getElementById('mvOk').onclick = async function(){
+    const nv = (document.getElementById('mvNew').value || '').trim();
+    const name = nv || document.getElementById('mvSel').value;
+    if(!name){ __toast('请先选一个分类，或输入新分类名'); return; }
+    box.remove();
+    /* ★2026-11-09：媒体库 folder 取 videos.folder_name，必须走 /fav/move
+       同时改三处台账；旧 asset/batch 的 move 只写 media_folder，改完页面不动。 */
+    const r = await _post('/api/douyin/fav/move', {ids:ids, to:{name:name}});
+    __toast((r&&r.ok)?('已转到「'+name+'」（台账 '+(r.ledger_updated||0)+' 条）')
+                    :('转移失败：'+((r&&r.error)||'未知')));
+    state.sel.clear(); document.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel'));
+    syncBatch(); await loadLive(); await loadFavLive();
+  };
+}
+/* ── 批量：删除（三选一，先预演再确认） ── */
+async function __batchDelete(){
+  const ids = [...state.sel]; if(!ids.length) return;
+  const dry = await _post('/api/douyin/asset/batch', {action:'clean', ids:ids, dry:true});
+  const plan = (dry.items||[]).map(x=>'· '+(x.title||x.aweme_id)
+      +' → 将删 '+(x.will||[]).length+' 项'
+      +((x.skipped&&x.skipped.length)?'（跳过：'+x.skipped.join('；')+'）':'')).join('\n');
+  const pick = prompt(
+    '选中 '+ids.length+' 条。请选择处理方式（输入数字）：\n\n'
+    + '1 = 从媒体库移除（文件保留；写排除记录，以后同步不会再补回）\n'
+    + '2 = 隐藏（文件保留；列表里不显示，可随时恢复）\n'
+    + '3 = 彻底清理（删除硬盘文件，不可恢复）\n\n'
+    + '【选 3 时的实际影响】\n' + (plan||'（无可删文件）') + '\n\n请输入 1 / 2 / 3：', '1');
+  if(!pick) return;
+  let action = pick.trim()==='2' ? 'hide' : (pick.trim()==='3' ? 'clean' : 'exclude');
+  if(action==='clean'){
+    if(!confirm('最后确认：将删除 '+ids.length+' 条的硬盘文件，不可恢复。\n\n确定吗？')) return;
+  }
+  const r = await _post('/api/douyin/asset/batch', {action:action, ids:ids});
+  const gone = (r.items||[]).reduce((n,x)=>n+(x.deleted||0),0);
+  const errs = (r.items||[]).filter(x=>x.error).map(x=>x.error);
+  let msg = ({exclude:'已移除记录', hide:'已隐藏', clean:'已彻底清理'}[action] || '完成')
+          + '：成功 '+r.succeeded+' / 失败 '+r.failed;
+  if(action==='clean') msg += ' ｜ 实际删掉 '+gone+' 个文件';
+  if(errs.length) msg += ' ｜ ' + errs.slice(0,2).join('；');
+  if(action==='clean' && gone===0) msg += '（没删到任何文件，请检查文件是否在别处）';
+  __toast(msg);
+  state.sel.clear(); document.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel'));
+  syncBatch(); await loadLive(); await loadFavLive();
+}
+/* ── 启动即接真库（带重试） ──
+   2026-10-24：后端 /outlist 冷启动实测要 27 秒（磁盘缓存空 + 1200 个文件 stat）。
+   原来只调一次、失败就静默留空 —— 主人看到的就是「内容全没了」。
+   现在：先显示「正在加载」，最多重试 3 轮，失败把原因留在页面上。 */
+(async()=>{
+  const g = $('#gLib');
+  if(g) g.innerHTML = '<div class="empty"><div class="big">⏳</div>'
+    + '<div class="tx">正在读媒体库…</div>'
+    + '<div class="sub">首次加载要扫一遍磁盘，可能要十几秒</div></div>';
+  let ok1=false, ok2=false;
+  for(let i=0;i<3;i++){
+    ok1 = await loadLive();
+    if(ok1) break;
+    await new Promise(r=>setTimeout(r, 1500*(i+1)));
+  }
+  for(let i=0;i<2;i++){
+    ok2 = await loadFavLive();
+    if(ok2) break;
+    await new Promise(r=>setTimeout(r, 1500));
+  }
+  /* ★2026-11-04 修「打开 /douyin/v2 看不到内容」：
+     实测根因 —— 首屏那 3 次取数全部失败（服务端扫盘冷启动时耗时超过前端容忍），
+     之后**再也不重试**，LIB 一直是空的，页面就停在「没有符合条件的资源」，
+     主人看到的就是"内容全没了"。而同一页面里手动再调一次 loadLive() 立刻成功。
+     处置：首屏没接上就转后台续命 —— 每 3 秒重试一次、最多 20 次（约 1 分钟），
+     并把"第几次重试 + 后端原话"写在格子里，接上即正常渲染。 */
+  if(!(ok1 && ok2)){
+    const box = $('#gLib');
+    for(let k=1;k<=20 && !(ok1 && ok2); k++){
+      if(box && !LIB.length){
+        box.innerHTML = '<div class="empty"><div class="big">⏳</div>'
+          + '<div class="tx">媒体库还没读上来，正在自动重试 ' + k + '/20</div>'
+          + '<div class="sub">每 3 秒重试一次（后端扫盘冷启动会慢），接上就自动显示</div></div>';
+      }
+      await new Promise(r=>setTimeout(r, 3000));
+      if(!ok1) ok1 = await loadLive();
+      if(!ok2) ok2 = await loadFavLive();
+    }
+  }
+  if(!(ok1 && ok2)){
+    const box2 = $('#gLib');
+    if(box2 && !LIB.length){
+      box2.innerHTML = '<div class="empty"><div class="big">⚠</div>'
+        + '<div class="tx">媒体库读取失败（已自动重试 20 次）</div>'
+        + '<div class="sub">后端 /api/douyin/outlist 没返回可用的数据，点这里重试：'
+        + '<a href="javascript:location.reload()" style="color:#4ea1ff">刷新页面</a></div></div>';
+    }
+    console.warn('[V2.1] 有接口没接上，界面仍是原型数据');
+  }
+})();
+</script>
+</body>
+</html>

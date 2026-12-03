@@ -1,0 +1,81 @@
+{
+  "id": "wf20261005-004021",
+  "label": "挂机采集 · ai · 近全部",
+  "mode": "stt_only",
+  "folder": "ai",
+  "out_dir": "J:\\抖音视频",
+  "state": "done",
+  "stop": false,
+  "current": 0,
+  "created": "2026-10-05 00:40:21",
+  "started": "2026-10-05 00:40:21",
+  "finished": "2026-10-05 00:40:43",
+  "items": [
+    {
+      "raw": "1.23 y@g.od :0pm Nwf:/ 02/17 京圈这面照妖镜~ # 抓特务 # 娱乐圈 # 冯小刚 # 大院 # 江湖  https://v.douyin.com/NDQegpwOR1k/ 复制此链接，打开Dou音搜索，直接观看视频！",
+      "url": "https://v.douyin.com/NDQegpwOR1k/",
+      "key": "short:https://v.douyin.com/ndqegpwor1k",
+      "title": "1.23 y@g.od :0pm Nwf:/ 02/17 京圈这面照妖镜~",
+      "folder": "ai",
+      "state": "failed",
+      "stage": {
+        "stt": "fail"
+      },
+      "log": [
+        {
+          "t": "00:40:21",
+          "stage": "stt",
+          "msg": "开始下载视频…",
+          "ok": null
+        },
+        {
+          "t": "00:40:31",
+          "stage": "stt",
+          "msg": "下载/转写失败: STT服务不可用，视频已下载但未转写",
+          "ok": false
+        }
+      ],
+      "chars": 0,
+      "source": "",
+      "error": "豆包没给逐字稿，本地下载+STT 也没成功",
+      "video_path": "J:\\抖音视频\\2026-06-27_京圈这面照妖镜~ _抓特务 _娱乐圈 _冯小刚 _大院 _江湖_20261005004024_48735de1.mp4",
+      "srt_path": "",
+      "note_path": "",
+      "stt_ms": 10238,
+      "finished": "00:40:31"
+    },
+    {
+      "raw": "7.64 H@V.Yz :5pm ChB:/ 03/31 克里米亚陷入黑暗 【独家】【首发】 从“明珠”到“包袱”！乌军三招把克里米亚打废，俄罗斯还能撑多久？# 全球创作者计划 # 零基础看懂全球 # 时代砺剑高燃出列 # 在合集看百态 # 在抖音看见新世界  https://v.douyin.com/eDSw99pDCuo/ 复制此链接，打开Dou音搜索，直接观看视频！",
+      "url": "https://v.douyin.com/eDSw99pDCuo/",
+      "key": "short:https://v.douyin.com/edsw99pdcuo",
+      "title": "7.64 H@V.Yz :5pm ChB:/ 03/31 克里米亚陷入黑暗 【独家】【首发】 从“明珠”到“包袱”！乌军三招把克里米亚打废，俄罗斯还能撑多久？",
+      "folder": "ai",
+      "state": "failed",
+      "stage": {
+        "stt": "fail"
+      },
+      "log": [
+        {
+          "t": "00:40:31",
+          "stage": "stt",
+          "msg": "开始下载视频…",
+          "ok": null
+        },
+        {
+          "t": "00:40:43",
+          "stage": "stt",
+          "msg": "下载/转写失败: 视频下载失败",
+          "ok": false
+        }
+      ],
+      "chars": 0,
+      "source": "",
+      "error": "豆包没给逐字稿，本地下载+STT 也没成功",
+      "video_path": "",
+      "srt_path": "",
+      "note_path": "",
+      "stt_ms": 12202,
+      "finished": "00:40:43"
+    }
+  ]
+}

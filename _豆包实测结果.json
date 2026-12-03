@@ -1,0 +1,28 @@
+{
+  "ts": "2026-10-09 13:34:04",
+  "items": [],
+  "db": "G:\\Users\\Administrator\\Documents\\抖音收藏转知识库\\db\\douyin_kb.sqlite",
+  "samples": [
+    {
+      "video_id": "7694185720210900815",
+      "title": "AI控制电脑还卡5秒？Third Hand把延迟干到亚秒级？ #科技#ai#人工智能#热点#科技改变生活",
+      "folder": "ai",
+      "share_head": "https://www.douyin.com/video/7694185720210900815"
+    },
+    {
+      "video_id": "7685828009873943034",
+      "title": "去除文章ai味两步就够了 2026版，deepeek去除文章ai味两步操作指令。这次更新特征词汇，和指令都做了大的改动。#降低aigc #deepseek #ai #ai使用技巧 ……版本过低，升级后可展示全部信息",
+      "folder": "ai",
+      "share_head": "https://www.douyin.com/video/7685828009873943034"
+    },
+    {
+      "video_id": "7693959578320440576",
+      "title": "谷歌免费工具，一眼识别AI假内容 谷歌 SynthID 免费开放，一键识别 AI 生成的图片、视频、音频 #AI #人工智能 #科技资讯",
+      "folder": "ai",
+      "share_head": "https://www.douyin.com/video/7693959578320440576"
+    }
+  ],
+  "port": 9222,
+  "logged_in": false,
+  "error": "豆包未登录（Tabbit 里那个豆包标签是未登录态）"
+}

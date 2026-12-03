@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STT 控制台 · 抖音知识库</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#f5f5f7; --card:#fff; --line:#e5e5ea; --txt:#1d1d1f; --sub:#86868b;
+    --blue:#0071e3; --green:#30d158; --red:#ff3b30; --orange:#ff9500; --gray:#8e8e93;
+  }
+  body{
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg); color:var(--txt); padding:20px; min-height:100vh;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+  header h1{font-size:20px;font-weight:600;letter-spacing:-.2px}
+  .badge{font-size:11px;padding:3px 9px;border-radius:20px;background:#e8f0fe;color:var(--blue);font-weight:500}
+  .back{margin-left:auto;font-size:12px;color:var(--blue);text-decoration:none}
+  .back:hover{text-decoration:underline}
+
+  .grid{display:grid;grid-template-columns:1fr 320px;gap:16px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+
+  .card{background:var(--card);border-radius:14px;padding:18px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .card+.card{margin-top:16px}
+  .card h2{font-size:13px;font-weight:600;color:var(--sub);text-transform:uppercase;letter-spacing:.4px;margin-bottom:14px}
+
+  /* 服务状态 */
+  .svc{display:flex;align-items:center;gap:14px;padding:4px 0}
+  .dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--gray)}
+  .dot.on{background:var(--green);box-shadow:0 0 0 4px rgba(48,209,88,.18)}
+  .dot.off{background:var(--red);box-shadow:0 0 0 4px rgba(255,59,48,.15)}
+  .svc-state{font-size:17px;font-weight:600}
+  .svc-meta{font-size:12px;color:var(--sub);margin-top:2px}
+
+  /* 进度 */
+  .prog{margin:6px 0 12px}
+  .prog-bar{height:10px;background:#f0f0f2;border-radius:6px;overflow:hidden}
+  .prog-fill{height:100%;background:linear-gradient(90deg,#0a84ff,#0071e3);border-radius:6px;transition:width .4s}
+  .prog-fill.paused{background:linear-gradient(90deg,#ffb340,#ff9500)}
+  .prog-fill.dead{background:var(--red)}
+  .prog-txt{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-top:6px}
+  .cur{font-size:12px;color:var(--txt);margin-top:8px;word-break:break-all;line-height:1.45;
+       background:#fafafa;border-radius:8px;padding:8px 10px;min-height:34px}
+  .cur b{color:var(--sub);font-weight:500}
+
+  /* 统计块 */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+  .stat{background:#fafafa;border-radius:10px;padding:10px 12px;text-align:center}
+  .stat .n{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+  .stat .k{font-size:11px;color:var(--sub);margin-top:2px}
+  .stat.ok .n{color:var(--green)}
+  .stat.bad .n{color:var(--red)}
+  .stat.warn .n{color:var(--orange)}
+
+  /* 按钮 */
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  button{
+    font:inherit;font-size:13px;padding:8px 16px;border-radius:9px;border:1px solid var(--line);
+    background:#fff;color:var(--txt);cursor:pointer;transition:.15s;font-weight:500;
+  }
+  button:hover:not(:disabled){background:#f5f5f7;border-color:#d0d0d5}
+  button:active:not(:disabled){transform:scale(.98)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+  button.primary:hover:not(:disabled){background:#0062c4;border-color:#0062c4}
+  button.warn{background:#fff;color:var(--orange);border-color:#ffd9a8}
+  button.warn:hover:not(:disabled){background:#fff9ef}
+  button.danger{background:#fff;color:var(--red);border-color:#ffc9c5}
+  button.danger:hover:not(:disabled){background:#fff5f4}
+  button.ghost{color:var(--sub);border-color:transparent;background:transparent;padding:8px 10px}
+  button.ghost:hover:not(:disabled){background:#f5f5f7}
+
+  /* 侧栏 */
+  .kv{display:flex;justify-content:space-between;padding:7px 0;font-size:13px;border-bottom:1px solid #f5f5f7}
+  .kv:last-child{border-bottom:none}
+  .kv .k{color:var(--sub)}
+  .kv .v{font-weight:500;font-variant-numeric:tabular-nums}
+
+  /* 日志 */
+  #log{
+    background:#1d1d1f;color:#d4d4d4;border-radius:10px;padding:14px;
+    font:12px/1.65 "SF Mono",Menlo,Consolas,monospace;
+    height:340px;overflow:auto;white-space:pre-wrap;word-break:break-all;
+  }
+  #log .ok{color:#4ade80}
+  #log .err{color:#f87171}
+  #log .svc{color:#fbbf24}
+  #log .dim{color:#6b7280}
+
+  /* toast */
+  #toast{
+    position:fixed;left:50%;bottom:34px;transform:translate(-50%,16px);
+    background:rgba(29,29,31,.94);color:#fff;padding:11px 20px;border-radius:11px;
+    font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:80vw;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #toast.err{background:rgba(200,30,25,.95)}
+
+  .hint{font-size:11px;color:var(--sub);margin-top:10px;line-height:1.55}
+  .hint code{background:#f0f0f2;padding:1px 5px;border-radius:4px;font-size:11px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>STT 控制台</h1>
+    <span class="badge">抖音知识库</span>
+    <a class="back" href="/douyin">← 返回采集工位</a>
+  </header>
+
+  <div class="grid">
+    <!-- 左：主区 -->
+    <div>
+      <!-- 服务状态 -->
+      <div class="card">
+        <h2>转写服务 · 端口 9977</h2>
+        <div class="svc">
+          <div class="dot" id="svcDot"></div>
+          <div>
+            <div class="svc-state" id="svcState">检查中…</div>
+            <div class="svc-meta" id="svcMeta"></div>
+          </div>
+        </div>
+        <div class="btns">
+          <button class="primary" id="btnStartSvc">启动服务</button>
+          <button class="danger" id="btnStopSvc">停止服务</button>
+        </div>
+        <div class="hint">
+          服务崩掉时，正在跑的补字幕会把每一条都判成「没有音轨」并永久跳过 ——
+          所以<strong>先停任务，再停服务</strong>。
+        </div>
+      </div>
+
+      <!-- 任务 -->
+      <div class="card">
+        <h2>补字幕任务</h2>
+        <div class="prog">
+          <div class="prog-bar"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+          <div class="prog-txt">
+            <span id="progLeft">—</span>
+            <span id="progRight"></span>
+          </div>
+        </div>
+        <div class="cur" id="curFile"><b>当前：</b>—</div>
+
+        <div class="stats">
+          <div class="stat ok"><div class="n" id="stOk">—</div><div class="k">成功</div></div>
+          <div class="stat bad"><div class="n" id="stFail">—</div><div class="k">未出</div></div>
+          <div class="stat"><div class="n" id="stDone">—</div><div class="k">已处理</div></div>
+          <div class="stat warn"><div class="n" id="stPend">—</div><div class="k">待补</div></div>
+        </div>
+
+        <div class="btns">
+          <button class="primary" id="btnStartTask">启动任务</button>
+          <button class="warn" id="btnPause">暂停</button>
+          <button id="btnResume">恢复</button>
+          <button class="danger" id="btnStopTask">停止任务</button>
+          <button class="ghost" id="btnStart10">只跑 10 条</button>
+        </div>
+        <div class="hint">
+          「暂停」不会打断当前这一条 —— 它会在转完手上这条之后停在新的一条之前。
+          「停止任务」会立刻杀掉进程，已出的字幕不会丢。
+        </div>
+      </div>
+
+      <!-- 日志 -->
+      <div class="card">
+        <h2>运行日志 <span style="float:right;font-weight:400;text-transform:none;letter-spacing:0">
+          <button class="ghost" id="btnAuto" style="font-size:11px;padding:2px 8px">自动刷新 ✓</button>
+        </span></h2>
+        <div id="log"><span class="dim">加载中…</span></div>
+        <div class="hint" id="logName"></div>
+      </div>
+    </div>
+
+    <!-- 右：侧栏 -->
+    <div>
+      <div class="card">
+        <h2>显卡</h2>
+        <div class="kv"><span class="k">已用</span><span class="v" id="gpuUsed">—</span></div>
+        <div class="kv"><span class="k">总量</span><span class="v" id="gpuTotal">—</span></div>
+        <div class="kv"><span class="k">余量</span><span class="v" id="gpuFree">—</span></div>
+        <div class="hint">
+          STT 转写约占 3.9 GB，画面理解约占 4.7 GB —— 两块加起来超过 8 GB，
+          <strong>不能同时跑</strong>。
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>名单</h2>
+        <div class="kv"><span class="k">无音轨（永久跳过）</span><span class="v" id="noAudio">—</span></div>
+        <div class="kv"><span class="k">待补字幕</span><span class="v" id="pendCnt">—</span></div>
+        <div class="btns">
+          <button class="danger" id="btnClearNoAudio" style="font-size:12px;padding:6px 12px">清空无音轨名单</button>
+        </div>
+        <div class="hint">
+          清空前会自动备份。用于「之前被误标、想再试一次」的情况。
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>本机</h2>
+        <div class="kv"><span class="k">刷新时间</span><span class="v" id="atTime" style="font-size:12px">—</span></div>
+        <div class="btns">
+          <button id="btnRefresh" style="width:100%">立即刷新</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+  var API = '/api/douyin/stt';
+  var auto = true;
+  var timer = null;
+  var lastActionAt = 0;
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  function toast(msg, isErr){
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'show' + (isErr ? ' err' : '');
+    clearTimeout(t._h);
+    t._h = setTimeout(function(){ t.className = ''; }, isErr ? 5000 : 2600);
+  }
+
+  function fmt(n){
+    if (n === null || n === undefined || n === '') return '—';
+    return String(n);
+  }
+
+  function post(action, extra){
+    var body = Object.assign({action: action}, extra || {});
+    return fetch(API + '/action', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    }).then(function(r){ return r.json(); })
+      .then(function(j){
+        toast(j.msg || (j.ok ? '完成' : '失败'), !j.ok);
+        lastActionAt = Date.now();
+        refresh();
+        return j;
+      })
+      .catch(function(e){ toast('请求失败：' + e.message, true); });
+  }
+
+  function renderLog(lines){
+    var box = $('log');
+    if (!lines || !lines.length){
+      box.innerHTML = '<span class="dim">（没有日志）</span>';
+      return;
+    }
+    var atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+    var html = lines.map(function(l){
+      var cls = '';
+      if (l.indexOf('OK ') >= 0) cls = 'ok';
+      else if (l.indexOf('服务故障') >= 0) cls = 'svc';
+      else if (l.indexOf('异常') >= 0 || l.indexOf('中止') >= 0 || l.indexOf('[错误]') >= 0) cls = 'err';
+      else if (l.indexOf('无字幕') >= 0) cls = 'dim';
+      var esc = l.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      return cls ? '<span class="' + cls + '">' + esc + '</span>' : esc;
+    }).join('\n');
+    box.innerHTML = html;
+    if (atBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  function render(s){
+    // ① 服务
+    var svc = s.service || {};
+    var alive = !!svc.alive;
+    $('svcDot').className = 'dot ' + (alive ? 'on' : 'off');
+    $('svcState').textContent = alive ? '运行中' : '未运行';
+    $('svcMeta').textContent = alive
+      ? ('PID ' + (svc.pid || '?') + (svc.since ? ' · 启动于 ' + svc.since : ''))
+      : '端口 9977 没有监听 —— 点「启动服务」';
+
+    // ② 任务
+    var t = s.task || {};
+    var state = t.state || 'idle';
+    var done = Number(t.done || 0);
+    var total = Number(t.total || 0);
+    var pct = total > 0 ? Math.min(100, Math.round(done * 100 / total)) : 0;
+
+    var fill = $('progFill');
+    fill.style.width = pct + '%';
+    fill.className = 'prog-fill' +
+      (state === 'paused' || state === 'pausing' ? ' paused' : '') +
+      (state === 'dead' ? ' dead' : '');
+
+    var label = {
+      running: '运行中', pausing: '正在暂停…', paused: '已暂停',
+      done: '已完成', dead: '进程已不在（可能崩了）', stopped: '已停止',
+      idle: '未启动', unknown: '状态未知'
+    }[state] || state;
+
+    $('progLeft').textContent = total > 0
+      ? ('第 ' + Math.min(done + (state === 'running' ? 1 : 0), total) + ' / ' + total + ' 条 · ' + label)
+      : label;
+    $('progRight').textContent = total > 0 ? (pct + '%') : '';
+
+    $('curFile').innerHTML = t.cur
+      ? ('<b>当前：</b>' + t.cur.replace(/&/g,'&amp;').replace(/</g,'&lt;'))
+      : ('<b>当前：</b>—' + (t.note ? '　' + t.note : ''));
+
+    $('stOk').textContent = fmt(t.ok);
+    $('stFail').textContent = fmt(t.fail);
+    $('stDone').textContent = total > 0 ? (done + '/' + total) : fmt(t.done);
+    $('stPend').textContent = fmt(s.pending);
+
+    // ③ 按钮可用性
+    var busy = (state === 'running' || state === 'pausing' || state === 'paused');
+    $('btnStartSvc').disabled = alive;
+    $('btnStopSvc').disabled = !alive;
+    $('btnStartTask').disabled = !alive || busy;
+    $('btnStart10').disabled = !alive || busy;
+    $('btnPause').disabled = !(state === 'running');
+    $('btnResume').disabled = !(state === 'paused' || state === 'pausing');
+    $('btnStopTask').disabled = !busy;
+
+    // ④ 显卡
+    var g = s.gpu;
+    if (g){
+      $('gpuUsed').textContent = g.used_mb + ' MB';
+      $('gpuTotal').textContent = g.total_mb + ' MB';
+      $('gpuFree').textContent = (g.total_mb - g.used_mb) + ' MB';
+      $('gpuFree').style.color = (g.total_mb - g.used_mb) < 4500 ? 'var(--red)' : '';
+    } else {
+      $('gpuUsed').textContent = $('gpuTotal').textContent = $('gpuFree').textContent = '—';
+    }
+
+    // ⑤ 名单
+    $('noAudio').textContent = fmt(s.noaudio_count);
+    $('pendCnt').textContent = fmt(s.pending);
+    $('atTime').textContent = s.at || '—';
+
+    // ⑥ 日志
+    renderLog(s.log_tail || []);
+    $('logName').textContent = s.log_file ? ('日志：' + s.log_file.split('\\').pop()) : '';
+  }
+
+  function refresh(){
+    return fetch(API + '/status', {cache:'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(render)
+      .catch(function(e){
+        $('svcState').textContent = '连不上后端';
+        $('svcMeta').textContent = e.message;
+        $('svcDot').className = 'dot off';
+      });
+  }
+
+  // 绑定
+  $('btnStartSvc').onclick   = function(){ post('start_service'); };
+  $('btnStopSvc').onclick    = function(){
+    if (confirm('停掉 STT 服务？\n\n如果补字幕正在跑，它会把后面每一条都判成「没有音轨」并永久跳过。\n\n建议先「暂停」或「停止任务」。')) {
+      post('stop_service');
+    }
+  };
+  $('btnStartTask').onclick  = function(){ post('start_task'); };
+  $('btnStart10').onclick    = function(){ post('start_task', {limit: 10}); };
+  $('btnPause').onclick      = function(){ post('pause'); };
+  $('btnResume').onclick     = function(){ post('resume'); };
+  $('btnStopTask').onclick   = function(){
+    if (confirm('立刻停掉补字幕任务？\n\n已转出的字幕不会丢，但当前这一条会中断。')) {
+      post('stop_task');
+    }
+  };
+  $('btnClearNoAudio').onclick = function(){
+    if (confirm('清空「无音轨」名单？\n\n清空后这些视频会被重新尝试转写。\n原文件会先备份。')) {
+      post('clear_noaudio');
+    }
+  };
+  $('btnRefresh').onclick = refresh;
+  $('btnAuto').onclick = function(){
+    auto = !auto;
+    this.textContent = auto ? '自动刷新 ✓' : '自动刷新 ✗';
+    clearInterval(timer);
+    if (auto) timer = setInterval(refresh, 3000);
+  };
+
+  // 首次 + 定时
+  refresh();
+  timer = setInterval(refresh, 3000);
+})();
+</script>
+</body>
+</html>

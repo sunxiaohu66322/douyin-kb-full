@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>视频理解 · 监视台</title>
+<style>
+:root{
+--bg:#0f1115; --surface:#161a21; --surface2:#1c2129; --border:#272d38;
+--fg:#e6e9ef; --muted:#8b94a3; --accent:#22c55e; --warn:#f59e0b;
+--bad:#ef4444; --info:#3b82f6; --purple:#a855f7;
+--mono:'JetBrains Mono','Cascadia Mono',Consolas,ui-monospace,monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-size:13px;line-height:1.5;
+font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.wrap{max-width:1500px;margin:0 auto;padding:14px 18px 50px}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.head h1{font-size:19px;margin:0;font-weight:650;letter-spacing:-.02em}
+.spacer{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:7px;
+border:1px solid var(--border);background:var(--surface);color:var(--fg);cursor:pointer;
+font-size:12.5px;white-space:nowrap;transition:.12s}
+.btn:hover{border-color:var(--fg)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-primary{background:var(--accent);color:#06240f;border-color:var(--accent);font-weight:650}
+.btn-danger{color:var(--bad);border-color:#5b2626}
+.btn-sm{padding:3px 9px;font-size:11.5px}
+select.btn{padding:5px 8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+.dot.on{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.dot.bad{background:var(--bad)}
+.grid{display:grid;gap:12px;margin-bottom:12px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:1.25fr 1fr}
+@media(max-width:1100px){.g4,.g3,.g2{grid-template-columns:1fr 1fr}}
+@media(max-width:720px){.g4,.g3,.g2{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:11px;
+padding:13px 15px}
+.card h2{margin:0 0 10px;font-size:12px;font-weight:600;color:var(--muted);
+text-transform:uppercase;letter-spacing:.07em;display:flex;align-items:center;gap:7px}
+.big{font-size:27px;font-weight:680;font-family:var(--mono);line-height:1.1}
+.big small{font-size:12px;color:var(--muted);font-weight:400;font-family:inherit}
+.sub{font-size:11px;color:var(--muted);margin-top:3px;font-family:var(--mono)}
+.bar{height:9px;border-radius:5px;background:var(--surface2);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--accent);transition:.5s}
+.bar.warn i{background:var(--warn)}
+.bar.bad i{background:var(--bad)}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:3px 0;
+font-size:12px;border-bottom:1px dashed #22283300}
+.kv:last-child{border-bottom:0}
+.kv span:first-child{color:var(--muted)}
+.kv span:last-child{font-family:var(--mono)}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:10.5px;
+background:var(--surface2);border:1px solid var(--border);color:var(--muted)}
+.pill.on{background:#0c2b17;border-color:#1d6b3a;color:#4ade80}
+.pill.bad{background:#2b0f0f;border-color:#6b1d1d;color:#f87171}
+.pill.warn{background:#2b230c;border-color:#6b5a1d;color:#fbbf24}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:10.5px;
+text-transform:uppercase;letter-spacing:.06em;padding:5px 7px;
+border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:5px 7px;border-bottom:1px solid #1e232b;vertical-align:top}
+tr:hover td{background:var(--surface2)}
+.file{font-family:var(--mono);font-size:11px;color:var(--info);cursor:pointer;
+word-break:break-all}
+.file:hover{text-decoration:underline}
+.log{background:#0b0d11;border:1px solid var(--border);border-radius:8px;
+padding:9px 11px;max-height:300px;overflow-y:auto;font-family:var(--mono);
+font-size:11px;line-height:1.6;white-space:pre-wrap;word-break:break-all}
+.log .t{color:var(--muted)}
+.log .g{color:var(--accent)}
+.log .w{color:var(--warn)}
+.log .r{color:var(--bad)}
+.empty{color:var(--muted);padding:14px;text-align:center;font-size:12px}
+.tl{color:var(--muted);font-size:10.5px;font-family:var(--mono)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>🎬 视频理解 · 监视台</h1>
+    <span class="pill" id="hdot"><span class="dot"></span> 连接中…</span>
+    <span class="spacer"></span>
+    <span class="tl" id="htime">—</span>
+    <button class="btn btn-sm" onclick="load()">↻ 刷新</button>
+    <button class="btn btn-sm" onclick="location.href='/douyin'">← 回采集工位</button>
+  </div>
+
+  <!-- ① 当前在干什么 -->
+  <div class="grid g4">
+    <div class="card">
+      <h2>① 现在在做什么</h2>
+      <div class="big" id="cur">—</div>
+      <div class="sub" id="cursub">读取中…</div>
+      <div class="bar" id="curbar"><i style="width:0%"></i></div>
+    </div>
+    <div class="card">
+      <h2>② 显卡</h2>
+      <div class="big" id="gpu">—<small> MiB</small></div>
+      <div class="sub" id="gpusub">—</div>
+      <div class="bar" id="gpubar"><i style="width:0%"></i></div>
+    </div>
+    <div class="card">
+      <h2>③ 进度</h2>
+      <div class="big" id="prog">—</div>
+      <div class="sub" id="progsub">—</div>
+      <div class="bar" id="progbar"><i style="width:0%"></i></div>
+    </div>
+    <div class="card">
+      <h2>④ 模型驻留</h2>
+      <div id="loaded" class="empty">读取中…</div>
+      <button class="btn btn-sm btn-danger" style="margin-top:9px;width:100%"
+        onclick="release()" id="relbtn">⏏ 释放显存（卸下模型）</button>
+    </div>
+  </div>
+
+  <!-- ② 起任务 -->
+  <div class="card" style="margin-bottom:12px">
+    <h2>▶ 手动跑一批</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select id="m-folder" class="btn" style="min-width:150px"></select>
+      <select id="m-model" class="btn" style="min-width:180px"></select>
+      <select id="m-limit" class="btn">
+        <option value="1">1 条</option><option value="3">3 条</option>
+        <option value="5" selected>5 条</option><option value="10">10 条</option>
+        <option value="30">30 条</option><option value="100">100 条</option>
+      </select>
+      <button class="btn btn-primary btn-sm" onclick="start()" id="startbtn">开始理解</button>
+      <button class="btn btn-sm" onclick="stopAll()" id="stopbtn">■ 停止当前任务</button>
+      <span class="spacer"></span>
+      <span class="sub" id="startmsg"></span>
+    </div>
+    <div class="sub" style="margin-top:7px">
+      理解完的产物落在 <b id="artdir">—</b>，点下面表格里的文件名就能看内容。
+    </div>
+  </div>
+
+  <!-- ③ 产物 + 日志 -->
+  <div class="grid g2">
+    <div class="card">
+      <h2>📄 理解完出了什么（最近 8 份）</h2>
+      <div id="art"><div class="empty">读取中…</div></div>
+    </div>
+    <div class="card">
+      <h2>🖥 正在跑的进程</h2>
+      <div id="procs"><div class="empty">读取中…</div></div>
+      <h2 style="margin-top:14px">🗂 产物目录</h2>
+      <div id="arts"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h2>📜 运行日志（守护 · 每 5 秒追尾）</h2>
+    <div style="display:flex;gap:6px;margin-bottom:8px">
+      <button class="btn btn-sm" onclick="setLog('guard')" id="lg-guard">守护日志</button>
+      <button class="btn btn-sm" onclick="setLog('job')" id="lg-job">本次任务日志</button>
+      <span class="spacer"></span>
+      <label class="sub" style="display:flex;align-items:center;gap:5px;cursor:pointer">
+        <input type="checkbox" id="auto" checked /> 自动刷新（5 秒）</label>
+    </div>
+    <div class="log" id="log">读取中…</div>
+  </div>
+
+  <!-- 产物查看器 -->
+  <div id="viewer" style="display:none;position:fixed;inset:0;background:#0009;
+    z-index:50;padding:40px 20px;overflow:auto" onclick="if(event.target===this)closeV()">
+    <div style="max-width:1100px;margin:0 auto;background:var(--surface);
+      border:1px solid var(--border);border-radius:11px;padding:16px">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px">
+        <b class="mono" id="vtitle" style="font-size:12px"></b>
+        <span class="spacer"></span>
+        <button class="btn btn-sm" onclick="closeV()">关闭 (Esc)</button>
+      </div>
+      <div class="log" id="vbody" style="max-height:64vh"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+var V = {folder:'ai', logKind:'guard', timer:null};
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function $(i){return document.getElementById(i);}
+function pct(a,b){return b>0?Math.min(100,Math.round(a*100/b)):0;}
+
+/* ── 主刷新 ───────────────────────────────────────────── */
+async function load(){
+  try{
+    var r = await fetch('/api/douyin/vlm/state');
+    var d = await r.json();
+    if(!d.ok){ $('hdot').innerHTML='<span class="dot bad"></span> 读取失败'; return; }
+    V.d = d;
+    $('hdot').innerHTML = '<span class="dot on"></span> 已连接';
+    $('htime').textContent = new Date().toLocaleTimeString('zh-CN');
+
+    /* ① 现在在做什么 —— 三路取最活跃的那个 */
+    var g = d.guard||{}, j = d.job||{}, ps = d.procs||[];
+    var active = ps.filter(function(p){return p.kind!=='守护';});
+    var cur='空闲', sub='没有任务在跑';
+    if(j.running){ cur='手动任务'; sub='第 '+(j.done||0)+' / '+(j.total||0)+' 条'+(j.cur?' · '+j.cur:''); }
+    else if(active.length){ cur=active[0].kind; sub='PID '+active[0].pid+' · '+(active[0].cmd||'').slice(0,90); }
+    else if(g.running){ cur='守护待命'; sub='每 5 分钟自动补一批'; }
+    if(!d.models.length){ cur='无法理解'; sub='本机没有视觉模型'; }
+    $('cur').textContent=cur; $('cursub').textContent=sub;
+    var cp = j.total ? pct(j.done,j.total) : (active.length?50:0);
+    $('curbar').className='bar'+(active.length||j.running?'':' warn');
+    $('curbar').firstElementChild.style.width=cp+'%';
+
+    /* ② 显卡 */
+    var gp=d.gpu;
+    if(gp){
+      $('gpu').innerHTML = gp.used+'<small> / '+gp.total+' MiB</small>';
+      $('gpusub').textContent = gp.name+' · 利用率 '+gp.util+'% · '+gp.temp+'°C';
+      var u=pct(gp.used,gp.total);
+      $('gpubar').className='bar'+(u>90?' bad':u>75?' warn':'');
+      $('gpubar').firstElementChild.style.width=u+'%';
+    } else { $('gpu').textContent='—'; $('gpusub').textContent='读不到显卡'; }
+
+    /* ③ 进度 */
+    var done=d.done||0, need=d.need_download||0, tot=done+need;
+    $('prog').innerHTML = done+'<small> / '+tot+' 已理解</small>';
+    $('progsub').textContent = '还差 '+need+' 条 ｜ 处理中 '+d.doing+' 条 ｜ 视频共 '+(d.total||0);
+    $('progbar').firstElementChild.style.width=pct(done,tot)+'%';
+
+    /* ④ 模型驻留 */
+    var L=d.loaded||[];
+    $('loaded').innerHTML = L.length ? L.map(function(m){
+      return '<div class="kv"><span>'+esc(m.name)+'</span><span>'+
+        (m.size/1048576).toFixed(0)+' MB</span></div>'+
+        '<div class="sub" style="margin:-2px 0 6px">释放于 '+esc(m.expires||'—')+'</div>';
+    }).join('') : '<div class="empty">没有模型占着显存</div>';
+    $('relbtn').disabled = !L.length;
+
+    /* 下拉（收藏夹在 loadFolders 里单独填，模型这里填） */
+    var mm=$('m-model');
+    mm.innerHTML = (d.models||[]).map(function(m){
+      return '<option value="'+esc(m)+'">'+esc(m)+'</option>';}).join('')
+      || '<option value="">（无可用视觉模型）</option>';
+    $('artdir').textContent=(d.artifacts&&d.artifacts[0]?d.artifacts[0].dir:'—');
+    $('startbtn').disabled=!d.models.length||j.running;
+
+    /* 产物 */
+    var rc=d.recent||[];
+    $('art').innerHTML = rc.length ? '<table><tr><th>时间</th><th>标题</th><th>帧</th><th>文件</th></tr>'+
+      rc.map(function(x){return '<tr><td class="tl">'+esc(x.at)+'</td><td>'+
+        esc((x.title||'').slice(0,46))+'</td><td class="mono">'+x.frames+
+        '</td><td><span class="file" onclick="openArt(decodeURIComponent(\''+
+        encodeURIComponent(x.path)+'\'))">'+esc(x.file.slice(0,34))+'</span></td></tr>';}).join('')+
+      '</table>' : '<div class="empty">还没有理解产物</div>';
+
+    $('arts').innerHTML=(d.artifacts||[]).map(function(a){
+      return '<div class="kv"><span>'+esc(a.tag)+'</span><span>'+
+        (a.exists? a.count+' 个 json' : '不存在')+'</span></div>'+
+        '<div class="sub" style="margin:-2px 0 6px;word-break:break-all">'+esc(a.dir)+'</div>';
+    }).join('');
+
+    $('procs').innerHTML = ps.length ? '<table><tr><th>PID</th><th>类型</th><th>命令</th></tr>'+
+      ps.map(function(p){return '<tr><td class="mono">'+p.pid+'</td><td><span class="pill on">'+
+        esc(p.kind)+'</span></td><td class="tl">'+esc((p.cmd||'').slice(0,110))+'</td></tr>';}).join('')+
+      '</table>' : '<div class="empty">没有相关进程</div>';
+  }catch(e){
+    $('hdot').innerHTML='<span class="dot bad"></span> '+esc(String(e).slice(0,40));
+  }
+  loadLog();
+}
+
+/* ── 日志 ─────────────────────────────────────────────── */
+function setLog(k){ V.logKind=k;
+  $('lg-guard').style.fontWeight = k==='guard'?'700':'400';
+  $('lg-job').style.fontWeight = k==='job'?'700':'400';
+  loadLog(); }
+
+async function loadLog(){
+  try{
+    var r=await fetch('/api/douyin/vlm/log?kind='+V.logKind+'&n=200');
+    var d=await r.json();
+    var ls=(d.lines||[]).slice(-200);
+    $('log').innerHTML = ls.length ? ls.map(function(l){
+      var c = /失败|错误|异常|FAIL|error/i.test(l) ? ' r'
+            : /完成|OK|就绪|成功/.test(l) ? ' g'
+            : /警告|跳过/.test(l) ? ' w' : '';
+      var m = l.match(/^\[(\d\d:\d\d:\d\d)\]\s*(.*)$/);
+      return m ? '<span class="t">'+esc(m[1])+'</span> <span class="'+c+'">'+esc(m[2])+'</span>'
+               : '<span class="'+c+'">'+esc(l)+'</span>';
+    }).join('\n') : '（暂无日志）';
+    $('log').scrollTop=$('log').scrollHeight;
+  }catch(e){ $('log').textContent='读取失败：'+e; }
+}
+
+/* ── 动作 ─────────────────────────────────────────────── */
+async function start(){
+  var f=$('m-folder').value, m=$('m-model').value, n=$('m-limit').value;
+  $('startmsg').textContent='启动中…';
+  try{
+    var r=await fetch('/api/douyin/vlm/start',{method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({folder:f,model:m,limit:parseInt(n,10)})});
+    var d=await r.json();
+    $('startmsg').textContent = d.ok? ('已排队 '+d.queued+' 条 · '+d.model)
+                                   : ('失败：'+(d.error||''));
+  }catch(e){ $('startmsg').textContent='异常：'+e; }
+  load();
+}
+async function stopAll(){
+  if(!confirm('停止当前正在跑的理解任务？（不影响后台守护）')) return;
+  try{ var r=await fetch('/api/douyin/job/stop',{method:'POST'});
+       var d=await r.json(); $('startmsg').textContent=JSON.stringify(d).slice(0,90); }
+  catch(e){ $('startmsg').textContent='异常：'+e; }
+  load();
+}
+async function release(){
+  if(!confirm('把理解模型从显存上卸下来？\n（下次跑会自动重新加载，冷加载约 30~50 秒）')) return;
+  $('relbtn').disabled=true; $('relbtn').textContent='释放中…';
+  try{
+    var r=await fetch('/api/douyin/vlm/release',{method:'POST',
+      headers:{'Content-Type':'application/json'},body:'{}'});
+    var d=await r.json();
+    alert(d.ok? (d.msg||'已释放') : ('失败：'+JSON.stringify(d.errors||d.error)));
+  }catch(e){ alert('异常：'+e); }
+  $('relbtn').textContent='⏏ 释放显存（卸下模型）';
+  load();
+}
+async function openArt(p){
+  $('viewer').style.display='block'; $('vtitle').textContent=p.split('\\').pop();
+  $('vbody').textContent='读取中…';
+  try{ var r=await fetch('/api/douyin/vlm/artifact?p='+encodeURIComponent(p));
+       var t=await r.text();
+       try{ $('vbody').textContent=JSON.stringify(JSON.parse(t),null,2); }
+       catch(e){ $('vbody').textContent=t; } }
+  catch(e){ $('vbody').textContent='读取失败：'+e; }
+}
+function closeV(){ $('viewer').style.display='none'; }
+document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeV(); });
+
+/* ── 收藏夹下拉（借主面板的接口）───────────────────────── */
+async function loadFolders(){
+  try{
+    var r=await fetch('/api/douyin/favlist?folder=all&limit=1');
+    var d=await r.json();
+    var fs=d.folders||[];
+    if(fs.length) $('m-folder').innerHTML=fs.map(function(f){
+      return '<option value="'+esc(f.name)+'">'+esc(f.name)+' ('+f.count+')</option>';}).join('');
+  }catch(e){}
+}
+
+/* ── 启动 ─────────────────────────────────────────────── */
+loadFolders().then(load);
+setLog('guard');
+V.timer=setInterval(function(){ if($('auto').checked) load(); },5000);
+</script>
+</body>
+</html>
