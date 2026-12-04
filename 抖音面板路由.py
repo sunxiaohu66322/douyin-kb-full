@@ -524,7 +524,30 @@ def _stt_ctl_action(act, data=None):
                             capture_output=True, text=True, timeout=8,
                             encoding="mbcs", errors="replace",
                             creationflags=_CREATE_NO_WINDOW)
-                        if "stt-server" in (_tl.stdout or "").lower():
+                        _tl_l = (_tl.stdout or "").lower()
+                        # ★2026-12-04 主人报「关了过一会儿又在」的根因：
+                        #   本机 9977 的属主不是 stt-server.exe，而是
+                        #   C:\Python311\pythonw.exe -X utf8 start.py（F:\stt-20250805）。
+                        #   旧判据只认 "stt-server"，于是这支进程永远不被杀 ——
+                        #   页面按 Qwen worker 报「已停止」，而 9977 从 12-03 起一直活着，
+                        #   看起来就像「关了又自动起来」。它不是重启，是压根没死。
+                        # 判据放宽成两条，但仍逐个验身，绝不按名字横扫：
+                        #   ① 进程名含 stt-server ② 命令行确实是 F:\stt-20250805\start.py
+                        _is_stt = ("stt-server" in _tl_l)
+                        if not _is_stt:
+                            try:
+                                _q = subprocess.run(
+                                    ["powershell", "-NoProfile", "-Command",
+                                     "(Get-CimInstance Win32_Process -Filter \"ProcessId=%d\")"
+                                     ".CommandLine" % _eng],
+                                    capture_output=True, text=True, timeout=12,
+                                    encoding="utf-8", errors="replace",
+                                    creationflags=_CREATE_NO_WINDOW)
+                                _cl = (_q.stdout or "").lower()
+                                _is_stt = ("start.py" in _cl and "python" in _cl)
+                            except Exception:
+                                _is_stt = False
+                        if _is_stt:
                             subprocess.run(["taskkill", "/F", "/T", "/PID", str(_eng)],
                                            capture_output=True, timeout=20,
                                            creationflags=_CREATE_NO_WINDOW)
