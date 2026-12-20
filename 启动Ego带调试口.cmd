@@ -9,7 +9,7 @@ rem ============================================================
 setlocal
 cd /d "%~dp0"
 
-set "PY=F:\pyenvs\douyin\Scripts\python.exe"
+set "PY=L:\pyenvs\douyin\Scripts\python.exe"
 if not exist "%PY%" set "PY=python"
 
 "%PY%" launch_ego_debug.py %*

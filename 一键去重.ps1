@@ -31,7 +31,7 @@ param(
 )
 
 $here = $PSScriptRoot
-$py = 'F:\pyenvs\douyin\Scripts\python.exe'
+$py = 'L:\pyenvs\douyin\Scripts\python.exe'
 $dedup = Join-Path $here '_视频去重.py'
 $guard = Join-Path $here '_CPU守卫.ps1'
 $pushScript = Join-Path $here '_去重接入immich.py'
