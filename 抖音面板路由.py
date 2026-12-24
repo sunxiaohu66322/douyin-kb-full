@@ -129,6 +129,23 @@ def _stt_alive():
 _CREATE_NO_WINDOW = 0x08000000
 
 
+# ★2026-12-23：进程内读 GPU（NVML），替代 nvidia-smi。
+# 为什么必须换：nvidia-smi 是控制台程序，每次调用都会建控制台窗口。
+# 本机实测，即使加了 CREATE_NO_WINDOW，窗口仍会被创建并闪一下
+# （火绒 HIPS 在进程创建阶段介入，把无窗标志削掉了）。
+# NVML 是加载 nvml.dll 的进程内调用 —— 没有子进程，也就没有窗口。
+def _gpu_stat():
+    try:
+        _p = os.path.join(os.path.abspath(os.path.join(HERE, "..")),
+                          "本地服务控制中心")
+        if _p not in sys.path:
+            sys.path.insert(0, _p)
+        from gpuinfo import gpu_stat
+        return gpu_stat()
+    except Exception:
+        return None
+
+
 def _stt_ctl_paths():
     """视频知识库那份补字幕脚本的相关路径（集中一处，别散落）。"""
     root = os.path.abspath(os.path.join(HERE, "..", "视频知识库"))
@@ -173,17 +190,29 @@ def _port_owner(port, ttl=30.0):
     if hit and now - hit[0] < ttl:
         return hit[1]
     pid = 0
+    # ★2026-12-23：改用 psutil 在进程内查端口属主，不再起 powershell。
+    # 原来这里每次 2.37 秒冷启动，而且本机加了无窗标志仍会闪窗。
     try:
-        r = subprocess.run(["powershell", "-NoProfile", "-Command",
-                            "(Get-NetTCPConnection -LocalPort %d -State Listen "
-                            "-ErrorAction SilentlyContinue | Select-Object -First 1)"
-                            ".OwningProcess" % int(port)],
-                           capture_output=True, text=True, timeout=12,
-                           creationflags=_CREATE_NO_WINDOW)
-        s = (r.stdout or "").strip()
-        pid = int(s) if s.isdigit() else 0
+        import psutil as _psu
+        for _c in _psu.net_connections(kind="inet"):
+            try:
+                if _c.laddr and _c.laddr.port == int(port) and _c.status == "LISTEN":
+                    pid = int(_c.pid or 0)
+                    break
+            except Exception:
+                continue
     except Exception:
-        pid = 0
+        try:
+            r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                                "(Get-NetTCPConnection -LocalPort %d -State Listen "
+                                "-ErrorAction SilentlyContinue | Select-Object -First 1)"
+                                ".OwningProcess" % int(port)],
+                               capture_output=True, text=True, timeout=12,
+                               creationflags=_CREATE_NO_WINDOW)
+            s = (r.stdout or "").strip()
+            pid = int(s) if s.isdigit() else 0
+        except Exception:
+            pid = 0
     _PORT_OWNER_CACHE[int(port)] = (now, pid)
     return pid
 
@@ -198,14 +227,21 @@ def _proc_start_time(pid):
     if pid in _PROCTIME_CACHE:
         return _PROCTIME_CACHE[pid]
     try:
-        r = subprocess.run(["powershell", "-NoProfile", "-Command",
-                            "try{(Get-Process -Id %d).StartTime.ToString('yyyy-MM-dd HH:mm:ss')}catch{''}"
-                            % int(pid)],
-                           capture_output=True, text=True, timeout=12,
-                           creationflags=_CREATE_NO_WINDOW)
-        val = (r.stdout or "").strip()
+        # ★2026-12-23：改用 psutil 取启动时间，不再起 powershell。
+        import psutil as _psu
+        import time as _t
+        val = _t.strftime("%Y-%m-%d %H:%M:%S",
+                          _t.localtime(_psu.Process(int(pid)).create_time()))
     except Exception:
-        val = ""
+        try:
+            r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                                "try{(Get-Process -Id %d).StartTime.ToString('yyyy-MM-dd HH:mm:ss')}catch{''}"
+                                % int(pid)],
+                               capture_output=True, text=True, timeout=12,
+                               creationflags=_CREATE_NO_WINDOW)
+            val = (r.stdout or "").strip()
+        except Exception:
+            val = ""
     _PROCTIME_CACHE[pid] = val
     return val
 
@@ -352,15 +388,23 @@ def _stt_ctl_status():
     out["pending"] = _stt_pending_count()
 
     # ④ 显存（STT 能不能跑，看这一行就够）
+    # ★2026-12-23：改走 NVML 进程内读。原来起 nvidia-smi —— 哪怕带了
+    # CREATE_NO_WINDOW，在这台机器上仍会闪可见窗口（火绒 HIPS 削掉了无窗标志）。
+    # NVML 是加载 nvml.dll，没有子进程，绝对不会弹。
     try:
-        import subprocess as _sp
-        r = _sp.run(["nvidia-smi", "--query-gpu=memory.used,memory.total",
-                     "--format=csv,noheader,nounits"],
-                    capture_output=True, text=True, timeout=8,
-                    creationflags=_CREATE_NO_WINDOW)
-        parts = [x.strip() for x in (r.stdout or "").strip().split(",")]
-        out["gpu"] = ({"used_mb": int(parts[0]), "total_mb": int(parts[1])}
-                      if len(parts) == 2 and parts[0].isdigit() else None)
+        _s = _gpu_stat()
+        if _s and _s.get("mem_total"):
+            out["gpu"] = {"used_mb": int(_s.get("mem_used") or 0),
+                          "total_mb": int(_s["mem_total"])}
+        else:
+            import subprocess as _sp
+            r = _sp.run(["nvidia-smi", "--query-gpu=memory.used,memory.total",
+                         "--format=csv,noheader,nounits"],
+                        capture_output=True, text=True, timeout=8,
+                        creationflags=_CREATE_NO_WINDOW)
+            parts = [x.strip() for x in (r.stdout or "").strip().split(",")]
+            out["gpu"] = ({"used_mb": int(parts[0]), "total_mb": int(parts[1])}
+                          if len(parts) == 2 and parts[0].isdigit() else None)
     except Exception:
         out["gpu"] = None
 
@@ -536,14 +580,9 @@ def _stt_ctl_action(act, data=None):
                         _is_stt = ("stt-server" in _tl_l)
                         if not _is_stt:
                             try:
-                                _q = subprocess.run(
-                                    ["powershell", "-NoProfile", "-Command",
-                                     "(Get-CimInstance Win32_Process -Filter \"ProcessId=%d\")"
-                                     ".CommandLine" % _eng],
-                                    capture_output=True, text=True, timeout=12,
-                                    encoding="utf-8", errors="replace",
-                                    creationflags=_CREATE_NO_WINDOW)
-                                _cl = (_q.stdout or "").lower()
+                                # ★2026-12-23：psutil 读命令行，不起 powershell
+                                import psutil as _psu
+                                _cl = " ".join(_psu.Process(int(_eng)).cmdline()).lower()
                                 _is_stt = ("start.py" in _cl and "python" in _cl)
                             except Exception:
                                 _is_stt = False
@@ -5782,7 +5821,18 @@ def _vision_mod():
 
 
 def _nvidia():
-    """显卡实时状态。读不到就回 None（不是错误）。"""
+    """显卡实时状态。读不到就回 None（不是错误）。
+
+    ★2026-12-23：先走 NVML（进程内，无子进程、绝无窗口）；拿不到才退回
+    nvidia-smi（带无窗标志，但本机实测仍可能闪，所以只作兜底）。
+    """
+    s = _gpu_stat()
+    if s and s.get("mem_total"):
+        return {"name": s.get("name") or "GPU",
+                "used": int(s.get("mem_used") or 0),
+                "total": int(s["mem_total"]),
+                "util": int(s.get("util") or 0),
+                "temp": int(s.get("temp") or 0)}
     try:
         p = subprocess.run(
             ["nvidia-smi",
@@ -5853,6 +5903,30 @@ def _vk_procs(ttl=5.0):
     if _VK_CACHE["v"] and now - _VK_CACHE["t"] < ttl:
         return _VK_CACHE["v"]
     out = []
+    # ★2026-12-23：改用 psutil 在进程内查，不再起 powershell。
+    # 原来这条命令起一个 powershell（冷启动 1~3 秒），而这台机器上
+    # 即使加 CREATE_NO_WINDOW 也仍会闪可见窗口，且 _vlm_state 一次请求调 3 次。
+    try:
+        import psutil as _psu
+        for _p in _psu.process_iter(["pid", "name"]):
+            try:
+                _nm = (_p.info.get("name") or "").lower()
+                if not _nm.startswith("python"):
+                    continue
+                _cl = " ".join(_p.cmdline() or "")
+            except Exception:
+                continue
+            if not any(k in _cl for k in ("看画面", "补字幕", "视频理解", "一条龙")):
+                continue
+            kid = ("看画面" if "看画面" in _cl else
+                   "补字幕" if "补字幕" in _cl else
+                   "守护" if "一条龙" in _cl else "理解")
+            out.append({"pid": _p.info.get("pid"), "kind": kid, "cmd": _cl[:180]})
+        _VK_CACHE["t"] = time.time()
+        _VK_CACHE["v"] = out
+        return out
+    except Exception:
+        pass
     try:
         p = subprocess.run(
             ["powershell", "-NoProfile", "-Command",
@@ -5932,19 +6006,13 @@ def _vk_external():
     for p in procs:
         pid = p.get("pid")
         # 这个进程的启动时间（用来挑它自己的那份日志，而不是别人的）
+        # ★2026-12-23：改用 psutil，不再起 powershell。
         st = None
         try:
-            q = subprocess.run(
-                ["powershell", "-NoProfile", "-Command",
-                 "(Get-Process -Id %s -ErrorAction SilentlyContinue).StartTime"
-                 % int(pid)],
-                capture_output=True, text=True, timeout=15,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            s = (q.stdout or "").strip()
-            if s:
-                st = datetime.strptime(s[:19], "%Y/%m/%d %H:%M:%S").timestamp()
+            import psutil as _psu
+            st = _psu.Process(int(pid)).create_time()
         except Exception:
-            pass
+            st = None
         lf = ""
         for c in cands:
             if st is None or os.path.getmtime(c) >= st - 120:
@@ -6519,6 +6587,20 @@ def _solo_state():
 
 
 def _solo_alive():
+    # ★2026-12-23：psutil 进程内扫，不起 powershell
+    try:
+        import psutil as _psu
+        for _p in _psu.process_iter(["pid", "name"]):
+            try:
+                if (_p.info.get("name") or "").lower() != "python.exe":
+                    continue
+                if "单独处理.py" in " ".join(_p.cmdline()):
+                    return True
+            except Exception:
+                continue
+        return False
+    except Exception:
+        pass
     try:
         out = subprocess.run(
             ["powershell", "-NoProfile", "-Command",
@@ -6640,16 +6722,25 @@ def _mon_stage():
         pass
 
     # ── 显存：STT 能不能跑，看这一行就够 ──
+    # ★2026-12-23：同样改走 NVML，不再起 nvidia-smi。
     try:
-        o = subprocess.run(
-            ["nvidia-smi", "--query-gpu=memory.used,memory.total,memory.free",
-             "--format=csv,noheader,nounits"],
-            capture_output=True, timeout=10, creationflags=_no_window())
-        parts = (o.stdout or b"").decode("utf-8", "replace").strip().split(",")
-        if len(parts) >= 3:
-            used, total, free = (int(x.strip()) for x in parts[:3])
+        _s = _gpu_stat()
+        if _s and _s.get("mem_total"):
+            used = int(_s.get("mem_used") or 0)
+            total = int(_s["mem_total"])
+            free = max(0, total - used)
             out["gpu"].update(used_mb=used, total_mb=total, free_mb=free,
                               pct=round(100.0 * used / max(1, total), 1))
+        else:
+            o = subprocess.run(
+                ["nvidia-smi", "--query-gpu=memory.used,memory.total,memory.free",
+                 "--format=csv,noheader,nounits"],
+                capture_output=True, timeout=10, creationflags=_no_window())
+            parts = (o.stdout or b"").decode("utf-8", "replace").strip().split(",")
+            if len(parts) >= 3:
+                used, total, free = (int(x.strip()) for x in parts[:3])
+                out["gpu"].update(used_mb=used, total_mb=total, free_mb=free,
+                                  pct=round(100.0 * used / max(1, total), 1))
     except Exception:
         pass
     return out
@@ -6814,15 +6905,28 @@ def _mon_add(paths, model="", no_stt=False, no_vlm=False, outbase=""):
 def _mon_worker_start():
     """没工人就拉一个（常驻）。已有就什么都不做 —— 不能起两个，
     两个工人 = 两个视频同时跑 = 8GB 卡上两个模型抢显存 = 静默崩。"""
+    # ★2026-12-23：psutil 进程内扫，不起 powershell
+    n = 0
     try:
-        o = subprocess.run(
-            ["powershell", "-NoProfile", "-Command",
-             "(Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | "
-             "Where-Object { $_.CommandLine -like '*单独处理台.py*' }).Count"],
-            capture_output=True, timeout=25, creationflags=_no_window())
-        n = int((o.stdout or b"0").decode("utf-8", "replace").strip() or 0)
+        import psutil as _psu
+        for _p in _psu.process_iter(["pid", "name"]):
+            try:
+                if (_p.info.get("name") or "").lower() != "python.exe":
+                    continue
+                if "单独处理台.py" in " ".join(_p.cmdline()):
+                    n += 1
+            except Exception:
+                continue
     except Exception:
-        n = 0
+        try:
+            o = subprocess.run(
+                ["powershell", "-NoProfile", "-Command",
+                 "(Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | "
+                 "Where-Object { $_.CommandLine -like '*单独处理台.py*' }).Count"],
+                capture_output=True, timeout=25, creationflags=_no_window())
+            n = int((o.stdout or b"0").decode("utf-8", "replace").strip() or 0)
+        except Exception:
+            n = 0
     if n > 0:
         return {"ok": True, "already": True, "msg": "工人已经在跑（%d 个）" % n}
     py = PYENV if os.path.exists(PYENV) else sys.executable
